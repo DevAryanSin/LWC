@@ -1,0 +1,33 @@
+{
+  "name": "gdgoc-milestone-card",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Personalized Gold & Diamond milestone cards for GDGOC Learn with Communities graduates.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "generate:data": "node scripts/generate-data.mjs",
+    "generate:templates": "node scripts/generate-templates.mjs"
+  },
+  "dependencies": {
+    "html-to-image": "1.11.13",
+    "lucide-react": "1.88.0",
+    "next": "15.5.29",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "15.5.29",
+    "sharp": "0.35.6",
+    "tailwindcss": "4.3.5",
+    "typescript": "^5.9.0"
+  }
+}

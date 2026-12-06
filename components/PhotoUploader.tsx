@@ -1,0 +1,212 @@
+"use client";
+
+import {
+  AlertCircle,
+  Check,
+  ImagePlus,
+  Loader2,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
+import { useRef, useState, type DragEvent } from "react";
+import { PhotoError, PHOTO_ACCEPT, preparePhoto } from "@/lib/image";
+import type { UploadedPhoto } from "@/lib/types";
+
+interface PhotoUploaderProps {
+  photo: UploadedPhoto | null;
+  onPhotoChange: (photo: UploadedPhoto | null) => void;
+}
+
+export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const dragDepth = useRef(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [error, setError] = useState("");
+
+  function openFilePicker() {
+    if (!isProcessing) inputRef.current?.click();
+  }
+
+  async function handleFile(file: File | null) {
+    if (!file || isProcessing) return;
+
+    setError("");
+    setIsProcessing(true);
+
+    try {
+      const prepared = await preparePhoto(file);
+      onPhotoChange(prepared);
+    } catch (photoError) {
+      setError(
+        photoError instanceof PhotoError
+          ? photoError.message
+          : "Something went wrong while preparing your photo. Please try another image.",
+      );
+    } finally {
+      setIsProcessing(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    dragDepth.current = 0;
+    setIsDragging(false);
+
+    if (isProcessing) return;
+
+    const files = Array.from(event.dataTransfer.files);
+    if (files.length > 1) {
+      setError("Please add one photo at a time.");
+      return;
+    }
+
+    void handleFile(files[0] ?? null);
+  }
+
+  return (
+    <div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={PHOTO_ACCEPT}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => void handleFile(event.target.files?.[0] ?? null)}
+      />
+
+      {photo ? (
+        <div className="anim-fade rounded-2xl border border-[#ceead6] bg-[#f6fbf8] p-4 sm:p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <div className="relative h-[84px] w-[84px] shrink-0 overflow-hidden rounded-2xl bg-white ring-1 ring-[#ceead6]">
+              <img
+                src={photo.url}
+                alt="Your uploaded photo preview"
+                className="h-full w-full object-cover"
+                style={{ objectPosition: "50% 30%" }}
+              />
+              <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-google-green text-white shadow-sm ring-2 ring-white">
+                <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
+              </span>
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#137333]">Photo ready</p>
+              <p className="mt-1.5 truncate text-[14px] font-semibold text-ink">{photo.fileName}</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                {photo.width} × {photo.height} px · Optimized for your card
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={openFilePicker}
+                disabled={isProcessing}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#ceead6] bg-white px-3 text-[12px] font-semibold text-[#137333] transition hover:border-[#a8dab5] hover:bg-[#f1faf4] disabled:cursor-wait disabled:opacity-60"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Replace
+              </button>
+              <button
+                type="button"
+                onClick={() => onPhotoChange(null)}
+                disabled={isProcessing}
+                aria-label="Remove photo"
+                title="Remove photo"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-white text-muted transition hover:border-[#fad2cf] hover:bg-[#fef7f6] hover:text-[#c5221f] disabled:cursor-wait disabled:opacity-60"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={openFilePicker}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              openFilePicker();
+            }
+          }}
+          onDragEnter={(event) => {
+            event.preventDefault();
+            dragDepth.current += 1;
+            if (!isProcessing) setIsDragging(true);
+          }}
+          onDragOver={(event) => {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "copy";
+          }}
+          onDragLeave={(event) => {
+            event.preventDefault();
+            dragDepth.current = Math.max(0, dragDepth.current - 1);
+            if (dragDepth.current === 0) setIsDragging(false);
+          }}
+          onDrop={handleDrop}
+          aria-label="Upload a photo of yourself. Drag and drop a file here, or press Enter to browse."
+          aria-busy={isProcessing}
+          className={`group flex min-h-[200px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-5 py-7 text-center outline-none transition focus-visible:border-google-blue focus-visible:ring-4 focus-visible:ring-google-blue/10 ${
+            isDragging
+              ? "border-google-blue bg-[#f4f8ff]"
+              : "border-[#dadce0] bg-[#fafbfc] hover:border-[#a8c7fa] hover:bg-[#f9fbff]"
+          } ${isProcessing ? "cursor-wait" : ""}`}
+        >
+          <div
+            className={`grid h-12 w-12 place-items-center rounded-2xl transition ${
+              isDragging ? "bg-[#e8f0fe] text-[#1a73e8]" : "bg-white text-slate-500 shadow-[0_1px_3px_rgba(60,64,67,0.12)]"
+            }`}
+          >
+            {isProcessing ? (
+              <Loader2 className="h-5 w-5 animate-spin text-[#1a73e8]" aria-hidden="true" />
+            ) : (
+              <ImagePlus className="h-5 w-5" aria-hidden="true" />
+            )}
+          </div>
+
+          <p className="mt-4 text-[15px] font-semibold text-ink">
+            {isProcessing ? "Optimizing your photo…" : isDragging ? "Drop your photo here" : "Drag & drop your photo"}
+          </p>
+          <p className="mt-1 text-[13px] text-muted">
+            {isProcessing ? (
+              "This only takes a moment."
+            ) : (
+              <>
+                or <span className="font-semibold text-[#1a73e8]">click to browse</span>
+              </>
+            )}
+          </p>
+          <p className="mt-3 text-[11px] text-slate-400">JPG, PNG, or WebP · Up to 15 MB</p>
+        </div>
+      )}
+
+      {isProcessing && photo ? (
+        <div role="status" className="mt-3 flex items-center gap-2 text-[12px] font-medium text-[#1a73e8]">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          Optimizing your photo…
+        </div>
+      ) : null}
+
+      {error ? (
+        <div
+          role="alert"
+          className="mt-3 flex items-start gap-2 rounded-xl border border-[#fad2cf] bg-[#fef7f6] px-3 py-2.5 text-[12px] leading-5 text-[#c5221f]"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      ) : null}
+
+      <p className="mt-3 flex items-center gap-1.5 text-[11px] text-slate-500">
+        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-google-green" aria-hidden="true" />
+        Processed in your browser — your photo is never uploaded.
+      </p>
+    </div>
+  );
+}
