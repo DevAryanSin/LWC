@@ -3,6 +3,7 @@
 import {
   AlertCircle,
   Check,
+  Crop,
   ImagePlus,
   Loader2,
   RefreshCw,
@@ -10,8 +11,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
+import { PhotoCircleEditor } from "@/components/PhotoCircleEditor";
+import { getCropImageStyle } from "@/lib/crop";
 import { PhotoError, PHOTO_ACCEPT, preparePhoto } from "@/lib/image";
-import type { UploadedPhoto } from "@/lib/types";
+import type { PhotoCrop, UploadedPhoto } from "@/lib/types";
 
 interface PhotoUploaderProps {
   photo: UploadedPhoto | null;
@@ -23,6 +26,7 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
   const dragDepth = useRef(0);
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isEditingCrop, setIsEditingCrop] = useState(true);
   const [error, setError] = useState("");
 
   function openFilePicker() {
@@ -38,6 +42,7 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
     try {
       const prepared = await preparePhoto(file);
       onPhotoChange(prepared);
+      setIsEditingCrop(true);
     } catch (photoError) {
       setError(
         photoError instanceof PhotoError
@@ -66,6 +71,11 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
     void handleFile(files[0] ?? null);
   }
 
+  function handleCropChange(nextCrop: PhotoCrop) {
+    if (!photo) return;
+    onPhotoChange({ ...photo, crop: nextCrop });
+  }
+
   return (
     <div>
       <input
@@ -81,27 +91,50 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
       {photo ? (
         <div className="anim-fade rounded-2xl border border-[#ceead6] bg-[#f6fbf8] p-4 sm:p-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <div className="relative h-[84px] w-[84px] shrink-0 overflow-hidden rounded-2xl bg-white ring-1 ring-[#ceead6]">
-              <img
-                src={photo.url}
-                alt="Your uploaded photo preview"
-                className="h-full w-full object-cover"
-                style={{ objectPosition: "50% 30%" }}
-              />
-              <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-google-green text-white shadow-sm ring-2 ring-white">
-                <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
-              </span>
-            </div>
+            {!isEditingCrop ? (
+              <button
+                type="button"
+                onClick={() => setIsEditingCrop(true)}
+                aria-label="Edit and reframe photo"
+                title="Reframe photo"
+                className="group relative h-[84px] w-[84px] shrink-0 overflow-hidden rounded-full bg-white ring-2 ring-[#ceead6] transition hover:ring-[#137333]"
+              >
+                <img
+                  src={photo.url}
+                  alt="Your reframed photo preview"
+                  draggable={false}
+                  style={getCropImageStyle(photo.width, photo.height, photo.crop)}
+                />
+                <span className="absolute inset-0 grid place-items-center bg-slate-950/0 text-white opacity-0 transition group-hover:bg-slate-950/35 group-hover:opacity-100">
+                  <Crop className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="sr-only">Reframe photo</span>
+              </button>
+            ) : null}
 
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#137333]">Photo ready</p>
-              <p className="mt-1.5 truncate text-[14px] font-semibold text-ink">{photo.fileName}</p>
+              <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#137333]">
+                <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
+                Photo ready
+              </p>
+              <p className="mt-1 truncate text-[14px] font-semibold text-ink">{photo.fileName}</p>
               <p className="mt-0.5 text-[11px] text-slate-500">
-                {photo.width} × {photo.height} px · Optimized for your card
+                {photo.width} × {photo.height} px · {photo.crop.zoom.toFixed(2)}× zoom
               </p>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {!isEditingCrop ? (
+                <button
+                  type="button"
+                  onClick={() => setIsEditingCrop(true)}
+                  disabled={isProcessing}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#ceead6] bg-white px-3 text-[12px] font-semibold text-[#137333] transition hover:border-[#a8dab5] hover:bg-[#f1faf4] disabled:cursor-wait disabled:opacity-60"
+                >
+                  <Crop className="h-3.5 w-3.5" aria-hidden="true" />
+                  Reframe
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={openFilePicker}
@@ -123,6 +156,14 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
               </button>
             </div>
           </div>
+
+          {isEditingCrop ? (
+            <PhotoCircleEditor
+              photo={photo}
+              onCropChange={handleCropChange}
+              onDone={() => setIsEditingCrop(false)}
+            />
+          ) : null}
         </div>
       ) : (
         <div

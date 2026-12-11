@@ -2,6 +2,7 @@
 
 import { forwardRef, useLayoutEffect, useRef, useState } from "react";
 import { Gem, Medal } from "lucide-react";
+import { getCropImageStyle } from "@/lib/crop";
 import { milestoneMeta } from "@/lib/milestones";
 import { getCardNameFontSize, getInitials } from "@/lib/names";
 import type { Participant, UploadedPhoto } from "@/lib/types";
@@ -10,6 +11,7 @@ export interface CardVisualProps {
   participant: Pick<Participant, "milestone" | "skillBadges">;
   displayName: string;
   photo: UploadedPhoto | null;
+  bakedPhotoUrl?: string | null;
   issuedLabel: string;
 }
 
@@ -18,7 +20,7 @@ export interface CardVisualProps {
  * 1200 x 1500 stage so the on-screen preview and the PNG are identical.
  */
 export const CardVisual = forwardRef<HTMLDivElement, CardVisualProps>(function CardVisual(
-  { participant, displayName, photo, issuedLabel },
+  { participant, displayName, photo, bakedPhotoUrl, issuedLabel },
   ref,
 ) {
   const meta = milestoneMeta(participant.milestone);
@@ -94,7 +96,18 @@ export const CardVisual = forwardRef<HTMLDivElement, CardVisualProps>(function C
         <div className="mc-photo-frame">
           <div className="mc-photo-inner">
             {photo ? (
-              <img className="mc-photo" src={photo.url} alt="" draggable={false} />
+              bakedPhotoUrl ? (
+                <img className="mc-photo" src={bakedPhotoUrl} alt="" draggable={false} />
+              ) : (
+                <div className="mc-photo-viewport">
+                  <img
+                    src={photo.url}
+                    alt=""
+                    draggable={false}
+                    style={getCropImageStyle(photo.width, photo.height, photo.crop)}
+                  />
+                </div>
+              )
             ) : (
               <div className="mc-photo-placeholder">
                 <span className="mc-photo-initials">{getInitials(safeName)}</span>

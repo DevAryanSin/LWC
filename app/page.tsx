@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Brand } from "@/components/Brand";
 import { CardPreview } from "@/components/CardPreview";
 import { CardVisual } from "@/components/CardVisual";
@@ -22,6 +23,7 @@ import { Header } from "@/components/Header";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { SignInForm } from "@/components/SignInForm";
 import { Toast, type ToastData } from "@/components/Toast";
+import { renderCroppedPhotoDataUrl } from "@/lib/crop";
 import { buildCardFileName, downloadCardPng } from "@/lib/export-card";
 import { milestoneMeta } from "@/lib/milestones";
 import type { Participant, UploadedPhoto } from "@/lib/types";
@@ -30,6 +32,7 @@ export default function HomePage() {
   const [participant, setParticipant] = useState<Participant | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [photo, setPhoto] = useState<UploadedPhoto | null>(null);
+  const [exportPhotoUrl, setExportPhotoUrl] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastData | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [hasDownloaded, setHasDownloaded] = useState(false);
@@ -84,6 +87,7 @@ export default function HomePage() {
     setParticipant(null);
     setDisplayName("");
     setPhoto(null);
+    setExportPhotoUrl(null);
     setHasDownloaded(false);
     setToast(null);
 
@@ -102,6 +106,7 @@ export default function HomePage() {
 
     photoRef.current = nextPhoto;
     setPhoto(nextPhoto);
+    setExportPhotoUrl(null);
     setHasDownloaded(false);
   }
 
@@ -112,6 +117,11 @@ export default function HomePage() {
     setIsDownloading(true);
 
     try {
+      const bakedUrl = await renderCroppedPhotoDataUrl(photo);
+      flushSync(() => {
+        setExportPhotoUrl(bakedUrl);
+      });
+
       await downloadCardPng(
         exportRef.current,
         buildCardFileName(displayName, participant.milestone),
@@ -433,6 +443,7 @@ export default function HomePage() {
           participant={participant}
           displayName={displayName}
           photo={photo}
+          bakedPhotoUrl={exportPhotoUrl}
           issuedLabel={issuedLabel}
         />
       </div>

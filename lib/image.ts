@@ -1,3 +1,4 @@
+import { getDefaultCrop } from "@/lib/crop";
 import type { UploadedPhoto } from "@/lib/types";
 
 export const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
@@ -117,6 +118,7 @@ export async function preparePhoto(file: File): Promise<UploadedPhoto> {
       fileName: file.name,
       width,
       height,
+      crop: getDefaultCrop(width, height),
     };
   } finally {
     decoded.cleanup();
