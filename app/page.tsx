@@ -18,11 +18,13 @@ import { flushSync } from "react-dom";
 import { Brand } from "@/components/Brand";
 import { CardPreview } from "@/components/CardPreview";
 import { CardVisual } from "@/components/CardVisual";
+import { CelebrationModal } from "@/components/CelebrationModal";
 import { EditableName } from "@/components/EditableName";
 import { Header } from "@/components/Header";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { SignInForm } from "@/components/SignInForm";
 import { Toast, type ToastData } from "@/components/Toast";
+import { hasSeenCelebration, markCelebrationSeen } from "@/lib/celebration";
 import { renderCroppedPhotoDataUrl } from "@/lib/crop";
 import { buildCardFileName, downloadCardPng } from "@/lib/export-card";
 import { milestoneMeta } from "@/lib/milestones";
@@ -36,6 +38,7 @@ export default function HomePage() {
   const [toast, setToast] = useState<ToastData | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [hasDownloaded, setHasDownloaded] = useState(false);
+  const [showCelebration, setShowCelebration] = useState(false);
 
   const exportRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -55,11 +58,11 @@ export default function HomePage() {
   }, [toast]);
 
   useEffect(() => {
-    if (!participant) return;
+    if (!participant || showCelebration) return;
 
     const timer = window.setTimeout(() => headingRef.current?.focus(), 120);
     return () => window.clearTimeout(timer);
-  }, [participant]);
+  }, [participant, showCelebration]);
 
   useEffect(() => {
     return () => {
@@ -74,6 +77,18 @@ export default function HomePage() {
     setParticipant(nextParticipant);
     setDisplayName(nextParticipant.name);
     setHasDownloaded(false);
+
+    if (!hasSeenCelebration(nextParticipant)) {
+      markCelebrationSeen(nextParticipant);
+      setShowCelebration(true);
+    } else {
+      setShowCelebration(false);
+    }
+  }
+
+  function handleCloseCelebration() {
+    setShowCelebration(false);
+    requestAnimationFrame(() => headingRef.current?.focus());
   }
 
   function handleSignOut() {
@@ -89,6 +104,7 @@ export default function HomePage() {
     setPhoto(null);
     setExportPhotoUrl(null);
     setHasDownloaded(false);
+    setShowCelebration(false);
     setToast(null);
 
     requestAnimationFrame(() => window.scrollTo({ top: 0, left: 0, behavior: "auto" }));
@@ -152,9 +168,6 @@ export default function HomePage() {
   const meta = milestoneMeta(participant.milestone);
   const isGold = participant.milestone === 1;
   const MilestoneIcon = isGold ? Medal : Gem;
-  const themeChip = isGold
-    ? "border-[#f1e2b5] bg-[#fffbf0] text-[#8c6710]"
-    : "border-[#d2e3fc] bg-[#f5f9ff] text-[#1a5dc8]";
 
   const downloadStatus = !photo
     ? {
@@ -198,7 +211,7 @@ export default function HomePage() {
             <div className="anim-rise min-w-0">
               <span className="inline-flex items-center gap-2 rounded-full border border-[#d2e3fc] bg-[#f5f9ff] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#1a5dc8]">
                 <Sparkles className="h-3.5 w-3.5 text-[#f9ab00]" aria-hidden="true" />
-                Milestone {participant.milestone} unlocked
+                Learn with Communities
               </span>
 
               <h1
@@ -357,12 +370,6 @@ export default function HomePage() {
                       Live preview
                     </h2>
                   </div>
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.08em] ${themeChip}`}
-                  >
-                    <MilestoneIcon className="h-3 w-3" aria-hidden="true" />
-                    {meta.name} · Milestone {participant.milestone}
-                  </span>
                 </div>
 
                 <div className={`rounded-[46px] ${isGold ? "card-shadow-gold" : "card-shadow-diamond"}`}>
@@ -431,7 +438,7 @@ export default function HomePage() {
               <span className="h-1.5 w-1.5 rounded-full bg-google-yellow" />
               <span className="h-1.5 w-1.5 rounded-full bg-google-green" />
             </span>
-            GDG on Campus · Learn with Communities
+            GDG on Campus Galgotias University · Learn with Communities
           </p>
           <p>Made for your milestone moment.</p>
         </div>
@@ -447,6 +454,13 @@ export default function HomePage() {
           issuedLabel={issuedLabel}
         />
       </div>
+
+      <CelebrationModal
+        participant={participant}
+        displayName={displayName}
+        open={showCelebration}
+        onClose={handleCloseCelebration}
+      />
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
@@ -484,7 +498,9 @@ function SignInView({ onAuthenticated, toast, onDismissToast }: SignInViewProps)
           </div>
 
           <div className="mt-6 flex flex-col items-center gap-2 text-center">
-            <p className="text-[12px] text-muted">Need a hand? Ask your GDGOC organizer for your access code.</p>
+            <p className="text-[12px] text-muted">
+              Need a hand? Ask your GDG on Campus Galgotias University organizer for your access code.
+            </p>
             <p className="flex items-center gap-1.5 text-[10.5px] text-slate-400">
               <ShieldCheck className="h-3.5 w-3.5 text-google-green" aria-hidden="true" />
               Session-only · Your details stay in this browser
@@ -502,7 +518,7 @@ function SignInView({ onAuthenticated, toast, onDismissToast }: SignInViewProps)
               <span className="h-1.5 w-1.5 rounded-full bg-google-yellow" />
               <span className="h-1.5 w-1.5 rounded-full bg-google-green" />
             </span>
-            GDG on Campus · Learn with Communities
+            GDG on Campus Galgotias University · Learn with Communities
           </p>
           <p>A little celebration, ready to share.</p>
         </div>
