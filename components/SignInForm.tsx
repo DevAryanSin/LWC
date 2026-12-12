@@ -102,7 +102,8 @@ export function SignInForm({ onAuthenticated }: SignInFormProps) {
           Your milestone card is waiting.
         </h1>
         <p className="mt-3 text-[14px] leading-6 text-muted">
-          Sign in with the email ID and unique access code from your GDGOC team to create your personalized card.
+          Sign in with the email ID and unique access code from your GDG on Campus Galgotias University team to create
+          your personalized card.
         </p>
 
         <form onSubmit={(event) => void handleSubmit(event)} noValidate className="mt-7 space-y-5">

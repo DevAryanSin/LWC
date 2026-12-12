@@ -26,7 +26,7 @@ export const CardVisual = forwardRef<HTMLDivElement, CardVisualProps>(function C
   const meta = milestoneMeta(participant.milestone);
   const isGold = participant.milestone === 1;
   const MilestoneIcon = isGold ? Medal : Gem;
-  const safeName = displayName.trim() || "GDGOC Member";
+  const safeName = displayName.trim() || "GDG Member";
 
   const nameRef = useRef<HTMLHeadingElement>(null);
   const [nameFontSize, setNameFontSize] = useState(() => getCardNameFontSize(safeName));
@@ -88,7 +88,7 @@ export const CardVisual = forwardRef<HTMLDivElement, CardVisualProps>(function C
         <div className="mc-brand">
           <img className="mc-logo" src="/logo.svg" alt="" draggable={false} />
           <div className="mc-brand-copy">
-            <span className="mc-brand-name">GDG on Campus</span>
+            <span className="mc-brand-name">GDG on Campus Galgotias University</span>
             <span className="mc-brand-sub">Learn with Communities</span>
           </div>
         </div>
@@ -140,7 +140,7 @@ export const CardVisual = forwardRef<HTMLDivElement, CardVisualProps>(function C
         <div className="mc-footer">
           <span>Issued {issuedLabel}</span>
           <span className="mc-footer-dot" aria-hidden="true" />
-          <span>Google Developer Groups on Campus</span>
+          <span>GDG on Campus Galgotias University</span>
         </div>
       </div>
     </div>

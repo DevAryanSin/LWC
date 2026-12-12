@@ -10,19 +10,21 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "GDGOC Milestone Card",
+  title: "GDG on Campus Galgotias University · Milestone Card",
   description:
-    "Create your personalized GDG on Campus milestone card and share your Learn with Communities achievement.",
-  applicationName: "GDGOC Milestone Card",
+    "Create your personalized GDG on Campus Galgotias University milestone card and share your Learn with Communities achievement.",
+  applicationName: "GDG on Campus Galgotias University",
   keywords: [
+    "GDG on Campus Galgotias University",
     "GDG on Campus",
+    "Galgotias University",
     "GDGOC",
     "Learn with Communities",
     "milestone card",
     "Google Developer Groups",
   ],
   openGraph: {
-    title: "GDGOC Milestone Card",
+    title: "GDG on Campus Galgotias University · Milestone Card",
     description:
       "Congratulations! Create and share your personalized Gold or Diamond milestone card.",
     type: "website",

@@ -78,10 +78,10 @@
 
 .mc-brand-name {
   color: var(--mc-ink);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
