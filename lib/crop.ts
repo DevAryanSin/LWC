@@ -4,7 +4,7 @@ import type { PhotoCrop, UploadedPhoto } from "@/lib/types";
 export const MIN_PHOTO_ZOOM = 1;
 export const MAX_PHOTO_ZOOM = 3;
 export const PHOTO_ZOOM_STEP = 0.15;
-const CROP_EXPORT_SIZE = 1000;
+const CROP_EXPORT_SIZE = 1200;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));

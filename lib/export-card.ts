@@ -1,8 +1,6 @@
 import { toPng } from "html-to-image";
+import { CARD_HEIGHT, CARD_WIDTH } from "@/lib/milestones";
 import type { Milestone } from "@/lib/types";
-
-const CARD_WIDTH = 1200;
-const CARD_HEIGHT = 1500;
 
 export function buildCardFileName(name: string, milestone: Milestone): string {
   const safeName = name
@@ -43,7 +41,7 @@ function nextFrame(): Promise<void> {
 }
 
 /**
- * Renders the fixed-size card node to a crisp 2400 x 3000 PNG and hands it
+ * Renders the fixed-size card node to a crisp 2152 x 3826 PNG and hands it
  * to the browser as a download. Works entirely on the client.
  */
 export async function downloadCardPng(node: HTMLElement, fileName: string): Promise<void> {

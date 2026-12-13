@@ -17,16 +17,16 @@ export function getInitials(name: string): string {
 }
 
 /**
- * The card is a fixed 1200px canvas, so long names need a smaller display
- * size to stay within two elegant lines.
+ * The card is a fixed 1076px canvas, so long names step down to stay within two
+ * balanced lines inside the 886px-wide name zone.
  */
 export function getCardNameFontSize(name: string): number {
   const length = Array.from(normalizeDisplayName(name)).length;
 
-  if (length <= 14) return 94;
-  if (length <= 18) return 86;
-  if (length <= 24) return 76;
-  if (length <= 30) return 68;
-  if (length <= 36) return 62;
-  return 56;
+  if (length <= 14) return 82;
+  if (length <= 18) return 74;
+  if (length <= 24) return 64;
+  if (length <= 30) return 56;
+  if (length <= 36) return 50;
+  return 46;
 }

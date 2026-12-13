@@ -2,12 +2,10 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { CardVisual, type CardVisualProps } from "@/components/CardVisual";
-
-const CARD_WIDTH = 1200;
-const CARD_HEIGHT = 1500;
+import { CARD_CORNER_RADIUS, CARD_HEIGHT, CARD_WIDTH } from "@/lib/milestones";
 
 /**
- * Scales the fixed 1200 x 1500 card into the available column. The card node
+ * Scales the fixed 1076 x 1913 card into the available column. The card node
  * itself is never resized, which keeps typography and the exported PNG crisp.
  */
 export function CardPreview(props: CardVisualProps) {
@@ -37,8 +35,11 @@ export function CardPreview(props: CardVisualProps) {
   return (
     <div
       ref={hostRef}
-      className="relative w-full overflow-hidden rounded-[46px] bg-[#fbf6ec]"
-      style={{ aspectRatio: `${CARD_WIDTH} / ${CARD_HEIGHT}` }}
+      className="relative w-full overflow-hidden bg-transparent"
+      style={{
+        aspectRatio: `${CARD_WIDTH} / ${CARD_HEIGHT}`,
+        borderRadius: `${CARD_CORNER_RADIUS * scale}px`,
+      }}
     >
       <div
         className="absolute left-0 top-0 origin-top-left"

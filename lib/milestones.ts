@@ -1,5 +1,9 @@
 import type { Milestone } from "@/lib/types";
 
+export const CARD_WIDTH = 1076;
+export const CARD_HEIGHT = 1913;
+export const CARD_CORNER_RADIUS = 50;
+
 interface MilestoneMeta {
   value: Milestone;
   name: "Gold" | "Diamond";

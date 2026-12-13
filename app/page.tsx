@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Brand } from "@/components/Brand";
 import { CardPreview } from "@/components/CardPreview";
@@ -44,11 +44,6 @@ export default function HomePage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const photoRef = useRef<UploadedPhoto | null>(null);
   const downloadInFlightRef = useRef(false);
-
-  const issuedLabel = useMemo(
-    () => new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date()),
-    [],
-  );
 
   useEffect(() => {
     if (!toast) return;
@@ -285,7 +280,7 @@ export default function HomePage() {
             </div>
           </section>
 
-          <div className="mt-10 grid gap-6 lg:mt-12 lg:grid-cols-[minmax(0,1fr)_minmax(420px,520px)] lg:gap-8 xl:gap-10">
+          <div className="mt-10 grid gap-6 lg:mt-12 lg:grid-cols-[minmax(0,1fr)_minmax(340px,430px)] lg:gap-8 xl:gap-10">
             <div className="min-w-0">
               <div className="flex items-end justify-between gap-3">
                 <div>
@@ -358,7 +353,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="min-w-0">
+            <div className="mx-auto w-full max-w-[430px] min-w-0 lg:mx-0 lg:max-w-none">
               <section aria-labelledby="preview-heading" className="preview-sticky">
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
@@ -372,12 +367,11 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                <div className={`rounded-[46px] ${isGold ? "card-shadow-gold" : "card-shadow-diamond"}`}>
+                <div className={`rounded-[4.65%/2.61%] ${isGold ? "card-shadow-gold" : "card-shadow-diamond"}`}>
                   <CardPreview
                     participant={participant}
                     displayName={displayName}
                     photo={photo}
-                    issuedLabel={issuedLabel}
                   />
                 </div>
 
@@ -417,11 +411,11 @@ export default function HomePage() {
                 </p>
 
                 <div className="mt-3 flex items-center justify-center gap-2.5 text-[9.5px] font-medium uppercase tracking-[0.1em] text-slate-400">
-                  <span>2400 × 3000 px</span>
+                  <span>2152 × 3826 px</span>
                   <span className="h-0.5 w-0.5 rounded-full bg-slate-300" aria-hidden="true" />
                   <span>PNG</span>
                   <span className="h-0.5 w-0.5 rounded-full bg-slate-300" aria-hidden="true" />
-                  <span>4:5</span>
+                  <span>9:16</span>
                 </div>
               </section>
             </div>
@@ -451,7 +445,6 @@ export default function HomePage() {
           displayName={displayName}
           photo={photo}
           bakedPhotoUrl={exportPhotoUrl}
-          issuedLabel={issuedLabel}
         />
       </div>
 
