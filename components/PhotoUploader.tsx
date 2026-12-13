@@ -7,7 +7,6 @@ import {
   ImagePlus,
   Loader2,
   RefreshCw,
-  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
@@ -243,11 +242,6 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
           <span>{error}</span>
         </div>
       ) : null}
-
-      <p className="mt-3 flex items-center gap-1.5 text-[11px] text-slate-500">
-        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-google-green" aria-hidden="true" />
-        Processed in your browser — your photo is never uploaded.
-      </p>
     </div>
   );
 }

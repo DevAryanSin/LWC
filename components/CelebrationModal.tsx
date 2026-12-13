@@ -81,15 +81,16 @@ export function CelebrationModal({ participant, displayName, open, onClose }: Ce
           </div>
 
           <div className="relative flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <img src="/logo.svg" alt="" className="h-6 w-6 shrink-0" />
-              <span
-                className={`text-[11px] font-semibold tracking-[-0.01em] ${
-                  isGold ? "text-[#63480e]" : "text-slate-200"
-                }`}
-              >
-                GDG on Campus Galgotias University
-              </span>
+            <div
+              className={`inline-flex items-center ${
+                isGold ? "" : "rounded-xl bg-white/95 px-2.5 py-1 shadow-sm"
+              }`}
+            >
+              <img
+                src="/gdgoc-logo.png"
+                alt="GDG on Campus Galgotias University"
+                className="h-6 w-auto shrink-0 sm:h-7"
+              />
             </div>
 
             <button

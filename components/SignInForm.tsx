@@ -8,7 +8,6 @@ import {
   KeyRound,
   Loader2,
   Mail,
-  ShieldCheck,
 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { findParticipant } from "@/data/participants";
@@ -238,11 +237,6 @@ export function SignInForm({ onAuthenticated }: SignInFormProps) {
             )}
           </button>
         </form>
-
-        <div className="mt-5 flex items-center justify-center gap-1.5 text-[10.5px] text-slate-400">
-          <ShieldCheck className="h-3.5 w-3.5 text-google-green" aria-hidden="true" />
-          Verified against the official completion list
-        </div>
       </div>
     </div>
   );

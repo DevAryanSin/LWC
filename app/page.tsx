@@ -8,7 +8,6 @@ import {
   Gem,
   ImagePlus,
   Loader2,
-  Lock,
   Medal,
   ShieldCheck,
   Sparkles,
@@ -24,7 +23,6 @@ import { Header } from "@/components/Header";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { SignInForm } from "@/components/SignInForm";
 import { Toast, type ToastData } from "@/components/Toast";
-import { hasSeenCelebration, markCelebrationSeen } from "@/lib/celebration";
 import { renderCroppedPhotoDataUrl } from "@/lib/crop";
 import { buildCardFileName, downloadCardPng } from "@/lib/export-card";
 import { milestoneMeta } from "@/lib/milestones";
@@ -72,13 +70,7 @@ export default function HomePage() {
     setParticipant(nextParticipant);
     setDisplayName(nextParticipant.name);
     setHasDownloaded(false);
-
-    if (!hasSeenCelebration(nextParticipant)) {
-      markCelebrationSeen(nextParticipant);
-      setShowCelebration(true);
-    } else {
-      setShowCelebration(false);
-    }
+    setShowCelebration(true);
   }
 
   function handleCloseCelebration() {
@@ -236,64 +228,34 @@ export default function HomePage() {
 
             <div className="anim-rise delay-75ms mt-8 grid grid-cols-2 gap-3 sm:max-w-[440px] lg:mt-0 lg:w-[330px] lg:shrink-0">
               <div className="rounded-2xl border border-line bg-white/90 p-4 shadow-[0_1px_2px_rgba(60,64,67,0.04)] backdrop-blur-sm">
-                <div className="flex items-start justify-between gap-2">
-                  <span
-                    className={`grid h-9 w-9 place-items-center rounded-xl ${
-                      isGold ? "bg-[#fdf6e2] text-[#9a6f12]" : "bg-[#eef4ff] text-[#1a5dc8]"
-                    }`}
-                  >
-                    <MilestoneIcon className="h-[17px] w-[17px]" aria-hidden="true" />
-                  </span>
-                  <span
-                    className="inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.08em] text-slate-400"
-                    title="Read-only, set by the organizers"
-                  >
-                    <Lock className="h-3 w-3" aria-hidden="true" />
-                    Verified
-                  </span>
-                </div>
+                <span
+                  className={`grid h-9 w-9 place-items-center rounded-xl ${
+                    isGold ? "bg-[#fdf6e2] text-[#9a6f12]" : "bg-[#eef4ff] text-[#1a5dc8]"
+                  }`}
+                >
+                  <MilestoneIcon className="h-[17px] w-[17px]" aria-hidden="true" />
+                </span>
                 <p className="mt-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-slate-400">Milestone</p>
                 <p className="mt-1 text-[17px] font-semibold tracking-[-0.01em] text-ink">{meta.name}</p>
                 <p className="mt-0.5 text-[11px] text-muted">Milestone {participant.milestone}</p>
               </div>
 
               <div className="rounded-2xl border border-line bg-white/90 p-4 shadow-[0_1px_2px_rgba(60,64,67,0.04)] backdrop-blur-sm">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#e6f4ea] text-[#137333]">
-                    <Award className="h-[17px] w-[17px]" aria-hidden="true" />
-                  </span>
-                  <span
-                    className="inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.08em] text-slate-400"
-                    title="Read-only, set by the organizers"
-                  >
-                    <Lock className="h-3 w-3" aria-hidden="true" />
-                    Verified
-                  </span>
-                </div>
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#e6f4ea] text-[#137333]">
+                  <Award className="h-[17px] w-[17px]" aria-hidden="true" />
+                </span>
                 <p className="mt-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-slate-400">Skill badges</p>
                 <p className="mt-1 text-[17px] font-semibold tracking-[-0.01em] text-ink">
                   {participant.skillBadges}
                   <span className="ml-1 text-[11px] font-medium text-muted">completed</span>
                 </p>
-                <p className="mt-0.5 text-[11px] text-muted">Read-only</p>
               </div>
             </div>
           </section>
 
           <div className="mt-10 grid gap-6 lg:mt-12 lg:grid-cols-[minmax(0,1fr)_minmax(340px,430px)] lg:gap-8 xl:gap-10">
             <div className="min-w-0">
-              <div className="flex items-end justify-between gap-3">
-                <div>
-                  <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-slate-400">Personalize</p>
-                  <h2 className="mt-1 text-[20px] font-semibold tracking-[-0.025em] text-ink">Make it yours</h2>
-                </div>
-                <span className="hidden items-center gap-1.5 text-[10.5px] text-slate-400 sm:inline-flex">
-                  <Lock className="h-3 w-3" aria-hidden="true" />
-                  Only your name is editable
-                </span>
-              </div>
-
-              <div className="mt-3 space-y-4 sm:space-y-5">
+              <div className="space-y-4 sm:space-y-5">
                 <section
                   aria-labelledby="name-heading"
                   className="rounded-3xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(60,64,67,0.04)] sm:p-6"
@@ -303,9 +265,9 @@ export default function HomePage() {
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line bg-[#f8f9fa] text-[10.5px] font-bold text-muted">
                         01
                       </span>
-                      <h3 id="name-heading" className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
+                      <h2 id="name-heading" className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
                         Your name
-                      </h3>
+                      </h2>
                     </div>
                     <span className="inline-flex items-center rounded-full bg-[#e8f0fe] px-2.5 py-1 text-[10px] font-semibold text-[#1967d2]">
                       Editable
@@ -325,9 +287,9 @@ export default function HomePage() {
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line bg-[#f8f9fa] text-[10.5px] font-bold text-muted">
                         02
                       </span>
-                      <h3 id="photo-heading" className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
+                      <h2 id="photo-heading" className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
                         Your photo
-                      </h3>
+                      </h2>
                     </div>
                     {photo ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#e6f4ea] px-2.5 py-1 text-[10px] font-semibold text-[#137333]">
@@ -342,14 +304,6 @@ export default function HomePage() {
                     <PhotoUploader photo={photo} onPhotoChange={handlePhotoChange} />
                   </div>
                 </section>
-
-                <div className="flex items-start gap-2.5 rounded-2xl border border-line/80 bg-[#fafbfc] px-4 py-3.5 text-[11.5px] leading-5 text-slate-500">
-                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                  <p>
-                    <span className="font-semibold text-ink-soft">Your milestone is locked.</span> The{" "}
-                    {meta.name} tier and badge count were verified by the organizers and cannot be changed.
-                  </p>
-                </div>
               </div>
             </div>
 
