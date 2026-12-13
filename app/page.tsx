@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Brand } from "@/components/Brand";
@@ -226,29 +227,42 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="anim-rise delay-75ms mt-8 grid grid-cols-2 gap-3 sm:max-w-[440px] lg:mt-0 lg:w-[330px] lg:shrink-0">
-              <div className="rounded-2xl border border-line bg-white/90 p-4 shadow-[0_1px_2px_rgba(60,64,67,0.04)] backdrop-blur-sm">
-                <span
-                  className={`grid h-9 w-9 place-items-center rounded-xl ${
-                    isGold ? "bg-[#fdf6e2] text-[#9a6f12]" : "bg-[#eef4ff] text-[#1a5dc8]"
-                  }`}
-                >
-                  <MilestoneIcon className="h-[17px] w-[17px]" aria-hidden="true" />
-                </span>
-                <p className="mt-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-slate-400">Milestone</p>
-                <p className="mt-1 text-[17px] font-semibold tracking-[-0.01em] text-ink">{meta.name}</p>
-                <p className="mt-0.5 text-[11px] text-muted">Milestone {participant.milestone}</p>
+            <div className="anim-rise delay-75ms mt-8 flex flex-col gap-5 sm:max-w-[440px] lg:mt-0 lg:w-[350px] lg:shrink-0">
+              <div className="flex justify-center">
+                <Image
+                  src="/LwC1.png"
+                  alt="Google Cloud Learn With Communities"
+                  width={2940}
+                  height={1371}
+                  className="h-auto w-[240px] sm:w-[270px] lg:w-[290px]"
+                  priority
+                />
               </div>
 
-              <div className="rounded-2xl border border-line bg-white/90 p-4 shadow-[0_1px_2px_rgba(60,64,67,0.04)] backdrop-blur-sm">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#e6f4ea] text-[#137333]">
-                  <Award className="h-[17px] w-[17px]" aria-hidden="true" />
-                </span>
-                <p className="mt-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-slate-400">Skill badges</p>
-                <p className="mt-1 text-[17px] font-semibold tracking-[-0.01em] text-ink">
-                  {participant.skillBadges}
-                  <span className="ml-1 text-[11px] font-medium text-muted">completed</span>
-                </p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl border border-line bg-white/90 p-4 shadow-[0_1px_2px_rgba(60,64,67,0.04)] backdrop-blur-sm">
+                  <span
+                    className={`grid h-9 w-9 place-items-center rounded-xl ${
+                      isGold ? "bg-[#fdf6e2] text-[#9a6f12]" : "bg-[#eef4ff] text-[#1a5dc8]"
+                    }`}
+                  >
+                    <MilestoneIcon className="h-[17px] w-[17px]" aria-hidden="true" />
+                  </span>
+                  <p className="mt-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-slate-400">Milestone</p>
+                  <p className="mt-1 text-[17px] font-semibold tracking-[-0.01em] text-ink">{meta.name}</p>
+                  <p className="mt-0.5 text-[11px] text-muted">Milestone {participant.milestone}</p>
+                </div>
+
+                <div className="rounded-2xl border border-line bg-white/90 p-4 shadow-[0_1px_2px_rgba(60,64,67,0.04)] backdrop-blur-sm">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#e6f4ea] text-[#137333]">
+                    <Award className="h-[17px] w-[17px]" aria-hidden="true" />
+                  </span>
+                  <p className="mt-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-slate-400">Skill badges</p>
+                  <p className="mt-1 text-[17px] font-semibold tracking-[-0.01em] text-ink">
+                    {participant.skillBadges}
+                    <span className="ml-1 text-[11px] font-medium text-muted">completed</span>
+                  </p>
+                </div>
               </div>
             </div>
           </section>

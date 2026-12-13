@@ -12,7 +12,7 @@ export function Brand({ className = "" }: BrandProps) {
         alt="GDG on Campus Galgotias University"
         width={873}
         height={176}
-        className="h-[32px] w-auto shrink-0 sm:h-[38px]"
+        className="h-[38px] w-auto shrink-0 sm:h-[48px] lg:h-[54px]"
         priority
       />
     </div>

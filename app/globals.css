@@ -201,7 +201,7 @@
 @media (min-width: 1024px) and (min-height: 940px) {
   .preview-sticky {
     position: sticky;
-    top: 92px;
+    top: 106px;
   }
 }
 

@@ -22,7 +22,7 @@ export function Header({ participant, displayName, onSignOut, signOutDisabled = 
         <span className="flex-1 bg-google-green" />
       </div>
 
-      <div className="mx-auto flex h-[64px] w-full max-w-[1280px] items-center justify-between gap-4 px-4 sm:h-[68px] sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-[72px] w-full max-w-[1280px] items-center justify-between gap-4 px-4 sm:h-[82px] sm:px-6 lg:px-8">
         <Brand />
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
