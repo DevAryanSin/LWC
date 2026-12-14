@@ -2,6 +2,7 @@
 
 import {
   AlertCircle,
+  Camera,
   Check,
   Crop,
   ImagePlus,
@@ -18,10 +19,12 @@ import type { PhotoCrop, UploadedPhoto } from "@/lib/types";
 interface PhotoUploaderProps {
   photo: UploadedPhoto | null;
   onPhotoChange: (photo: UploadedPhoto | null) => void;
+  onReframeDone?: () => void;
 }
 
-export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
+export function PhotoUploader({ photo, onPhotoChange, onReframeDone }: PhotoUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -30,6 +33,10 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
 
   function openFilePicker() {
     if (!isProcessing) inputRef.current?.click();
+  }
+
+  function openCameraPicker() {
+    if (!isProcessing) cameraInputRef.current?.click();
   }
 
   async function handleFile(file: File | null) {
@@ -51,6 +58,7 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
     } finally {
       setIsProcessing(false);
       if (inputRef.current) inputRef.current.value = "";
+      if (cameraInputRef.current) cameraInputRef.current.value = "";
     }
   }
 
@@ -81,6 +89,16 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
         ref={inputRef}
         type="file"
         accept={PHOTO_ACCEPT}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => void handleFile(event.target.files?.[0] ?? null)}
+      />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept={PHOTO_ACCEPT}
+        capture="user"
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"
@@ -128,7 +146,7 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
                   type="button"
                   onClick={() => setIsEditingCrop(true)}
                   disabled={isProcessing}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#ceead6] bg-white px-3 text-[12px] font-semibold text-[#137333] transition hover:border-[#a8dab5] hover:bg-[#f1faf4] disabled:cursor-wait disabled:opacity-60"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#ceead6] bg-white px-3.5 text-[12.5px] font-semibold text-[#137333] transition hover:border-[#a8dab5] hover:bg-[#f1faf4] disabled:cursor-wait disabled:opacity-60 sm:h-9 sm:px-3 sm:text-[12px]"
                 >
                   <Crop className="h-3.5 w-3.5" aria-hidden="true" />
                   Reframe
@@ -138,7 +156,7 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
                 type="button"
                 onClick={openFilePicker}
                 disabled={isProcessing}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#ceead6] bg-white px-3 text-[12px] font-semibold text-[#137333] transition hover:border-[#a8dab5] hover:bg-[#f1faf4] disabled:cursor-wait disabled:opacity-60"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#ceead6] bg-white px-3.5 text-[12.5px] font-semibold text-[#137333] transition hover:border-[#a8dab5] hover:bg-[#f1faf4] disabled:cursor-wait disabled:opacity-60 sm:h-9 sm:px-3 sm:text-[12px]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Replace
@@ -149,7 +167,7 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
                 disabled={isProcessing}
                 aria-label="Remove photo"
                 title="Remove photo"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-white text-muted transition hover:border-[#fad2cf] hover:bg-[#fef7f6] hover:text-[#c5221f] disabled:cursor-wait disabled:opacity-60"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-white text-muted transition hover:border-[#fad2cf] hover:bg-[#fef7f6] hover:text-[#c5221f] disabled:cursor-wait disabled:opacity-60 sm:h-9 sm:w-9"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -160,7 +178,10 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
             <PhotoCircleEditor
               photo={photo}
               onCropChange={handleCropChange}
-              onDone={() => setIsEditingCrop(false)}
+              onDone={() => {
+                setIsEditingCrop(false);
+                onReframeDone?.();
+              }}
             />
           ) : null}
         </div>
@@ -190,9 +211,9 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
             if (dragDepth.current === 0) setIsDragging(false);
           }}
           onDrop={handleDrop}
-          aria-label="Upload a photo of yourself. Drag and drop a file here, or press Enter to browse."
+          aria-label="Upload a photo of yourself. Tap to choose a photo, or drag and drop a file on desktop."
           aria-busy={isProcessing}
-          className={`group flex min-h-[200px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-5 py-7 text-center outline-none transition focus-visible:border-google-blue focus-visible:ring-4 focus-visible:ring-google-blue/10 ${
+          className={`group flex min-h-[190px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-6 text-center outline-none transition focus-visible:border-google-blue focus-visible:ring-4 focus-visible:ring-google-blue/10 sm:min-h-[200px] sm:px-5 sm:py-7 ${
             isDragging
               ? "border-google-blue bg-[#f4f8ff]"
               : "border-[#dadce0] bg-[#fafbfc] hover:border-[#a8c7fa] hover:bg-[#f9fbff]"
@@ -210,10 +231,13 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
             )}
           </div>
 
-          <p className="mt-4 text-[15px] font-semibold text-ink">
+          <p className="mt-3.5 text-[15px] font-semibold text-ink sm:hidden">
+            {isProcessing ? "Optimizing your photo…" : "Add your photo"}
+          </p>
+          <p className="mt-4 hidden text-[15px] font-semibold text-ink sm:block">
             {isProcessing ? "Optimizing your photo…" : isDragging ? "Drop your photo here" : "Drag & drop your photo"}
           </p>
-          <p className="mt-1 text-[13px] text-muted">
+          <p className="mt-1 hidden text-[13px] text-muted sm:block">
             {isProcessing ? (
               "This only takes a moment."
             ) : (
@@ -222,7 +246,37 @@ export function PhotoUploader({ photo, onPhotoChange }: PhotoUploaderProps) {
               </>
             )}
           </p>
-          <p className="mt-3 text-[11px] text-slate-400">JPG, PNG, or WebP · Up to 15 MB</p>
+
+          {!isProcessing ? (
+            <div className="mt-4 flex w-full max-w-[300px] flex-col gap-2 sm:hidden">
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openFilePicker();
+                }}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#1a73e8] px-4 text-[13.5px] font-semibold text-white shadow-[0_6px_18px_-8px_rgba(26,115,232,0.8)] active:scale-[0.99]"
+              >
+                <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                Choose from Photos
+              </button>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openCameraPicker();
+                }}
+                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#dadce0] bg-white px-4 text-[13px] font-semibold text-ink-soft active:scale-[0.99]"
+              >
+                <Camera className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                Take a Selfie
+              </button>
+            </div>
+          ) : (
+            <p className="mt-1 text-[13px] text-muted sm:hidden">This only takes a moment.</p>
+          )}
+
+          <p className="mt-3 text-[11px] text-slate-400">JPG, PNG, WebP, or HEIC · Up to 25 MB</p>
         </div>
       )}
 

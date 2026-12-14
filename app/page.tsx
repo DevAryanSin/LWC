@@ -9,6 +9,7 @@ import {
   ImagePlus,
   Loader2,
   Medal,
+  Share2,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -21,19 +22,35 @@ import { CardVisual } from "@/components/CardVisual";
 import { CelebrationModal } from "@/components/CelebrationModal";
 import { EditableName } from "@/components/EditableName";
 import { Header } from "@/components/Header";
+import { MobileSaveCardModal } from "@/components/MobileSaveCardModal";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { SignInForm } from "@/components/SignInForm";
 import { Toast, type ToastData } from "@/components/Toast";
 import { renderCroppedPhotoDataUrl } from "@/lib/crop";
-import { buildCardFileName, downloadCardPng } from "@/lib/export-card";
+import {
+  buildCardFileName,
+  canShareFiles,
+  renderCardPngBlob,
+  shareCardPng,
+  triggerBlobDownload,
+} from "@/lib/export-card";
 import { milestoneMeta } from "@/lib/milestones";
 import type { Participant, UploadedPhoto } from "@/lib/types";
+
+interface GeneratedCardAsset {
+  blob: Blob;
+  url: string;
+  fileName: string;
+}
 
 export default function HomePage() {
   const [participant, setParticipant] = useState<Participant | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [photo, setPhoto] = useState<UploadedPhoto | null>(null);
   const [exportPhotoUrl, setExportPhotoUrl] = useState<string | null>(null);
+  const [generatedCard, setGeneratedCard] = useState<GeneratedCardAsset | null>(null);
+  const [showMobileSaveModal, setShowMobileSaveModal] = useState(false);
+  const [canShare, setCanShare] = useState(false);
   const [toast, setToast] = useState<ToastData | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [hasDownloaded, setHasDownloaded] = useState(false);
@@ -41,8 +58,15 @@ export default function HomePage() {
 
   const exportRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const photoSectionRef = useRef<HTMLElement>(null);
+  const previewSectionRef = useRef<HTMLElement>(null);
   const photoRef = useRef<UploadedPhoto | null>(null);
+  const generatedCardUrlRef = useRef<string | null>(null);
   const downloadInFlightRef = useRef(false);
+
+  useEffect(() => {
+    setCanShare(canShareFiles());
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -64,12 +88,26 @@ export default function HomePage() {
         URL.revokeObjectURL(photoRef.current.url);
         photoRef.current = null;
       }
+      if (generatedCardUrlRef.current) {
+        URL.revokeObjectURL(generatedCardUrlRef.current);
+        generatedCardUrlRef.current = null;
+      }
     };
   }, []);
+
+  function clearGeneratedCard() {
+    if (generatedCardUrlRef.current) {
+      URL.revokeObjectURL(generatedCardUrlRef.current);
+      generatedCardUrlRef.current = null;
+    }
+    setGeneratedCard(null);
+    setShowMobileSaveModal(false);
+  }
 
   function handleAuthenticated(nextParticipant: Participant) {
     setParticipant(nextParticipant);
     setDisplayName(nextParticipant.name);
+    clearGeneratedCard();
     setHasDownloaded(false);
     setShowCelebration(true);
   }
@@ -86,6 +124,7 @@ export default function HomePage() {
       URL.revokeObjectURL(photoRef.current.url);
       photoRef.current = null;
     }
+    clearGeneratedCard();
 
     setParticipant(null);
     setDisplayName("");
@@ -100,6 +139,7 @@ export default function HomePage() {
 
   function handleNameSave(name: string) {
     setDisplayName(name);
+    clearGeneratedCard();
     setHasDownloaded(false);
   }
 
@@ -111,7 +151,45 @@ export default function HomePage() {
     photoRef.current = nextPhoto;
     setPhoto(nextPhoto);
     setExportPhotoUrl(null);
+    clearGeneratedCard();
     setHasDownloaded(false);
+  }
+
+  async function buildCardAsset(): Promise<GeneratedCardAsset | null> {
+    if (!participant || !photo || !exportRef.current) return null;
+    if (generatedCard) return generatedCard;
+
+    const bakedUrl = await renderCroppedPhotoDataUrl(photo);
+    flushSync(() => {
+      setExportPhotoUrl(bakedUrl);
+    });
+
+    const blob = await renderCardPngBlob(exportRef.current);
+    const fileName = buildCardFileName(displayName, participant.milestone);
+    const url = URL.createObjectURL(blob);
+
+    if (generatedCardUrlRef.current) {
+      URL.revokeObjectURL(generatedCardUrlRef.current);
+    }
+    generatedCardUrlRef.current = url;
+
+    const asset: GeneratedCardAsset = { blob, url, fileName };
+    setGeneratedCard(asset);
+    return asset;
+  }
+
+  function recordDownloadActivity() {
+    if (!participant) return;
+    void fetch("/api/participant-activity", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: participant.email,
+        accessCode: participant.accessCode,
+        event: "card_downloaded",
+        displayName,
+      }),
+    }).catch(() => {});
   }
 
   async function handleDownload() {
@@ -121,37 +199,68 @@ export default function HomePage() {
     setIsDownloading(true);
 
     try {
-      const bakedUrl = await renderCroppedPhotoDataUrl(photo);
-      flushSync(() => {
-        setExportPhotoUrl(bakedUrl);
-      });
+      const asset = await buildCardAsset();
+      if (!asset) return;
 
-      await downloadCardPng(
-        exportRef.current,
-        buildCardFileName(displayName, participant.milestone),
-      );
+      triggerBlobDownload(asset.blob, asset.fileName);
       setHasDownloaded(true);
-      void fetch("/api/participant-activity", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: participant.email,
-          accessCode: participant.accessCode,
-          event: "card_downloaded",
-          displayName,
-        }),
-      }).catch(() => {});
-      setToast({
-        id: Date.now(),
-        tone: "success",
-        message: "Your card is ready — check your downloads and share the moment.",
-      });
+      recordDownloadActivity();
+
+      if (window.matchMedia("(max-width: 1023px)").matches) {
+        setShowMobileSaveModal(true);
+      } else {
+        setToast({
+          id: Date.now(),
+          tone: "success",
+          message: "Your card is ready — check your downloads and share the moment.",
+        });
+      }
     } catch (error) {
       console.error("Card export failed", error);
       setToast({
         id: Date.now(),
         tone: "error",
-        message: "We couldn't create your PNG. Please check your connection and try again.",
+        message: "We couldn't create your PNG. Please try again.",
+      });
+    } finally {
+      downloadInFlightRef.current = false;
+      setIsDownloading(false);
+    }
+  }
+
+  async function handleShareCard() {
+    if (!participant || !photo || !exportRef.current || downloadInFlightRef.current) return;
+
+    downloadInFlightRef.current = true;
+    setIsDownloading(true);
+
+    try {
+      const asset = await buildCardAsset();
+      if (!asset) return;
+
+      const tierName = milestoneMeta(participant.milestone).name;
+      const result = await shareCardPng(
+        asset.blob,
+        asset.fileName,
+        `GDGOC ${tierName} Milestone Card`,
+        `I earned the ${tierName} milestone card in Learn with Communities at GDG on Campus Galgotias University!`,
+      );
+
+      if (result === "shared") {
+        setHasDownloaded(true);
+        recordDownloadActivity();
+        setToast({
+          id: Date.now(),
+          tone: "success",
+          message: "Card shared!",
+        });
+      }
+    } catch (error) {
+      console.error("Card share failed", error);
+      setToast({
+        id: Date.now(),
+        tone: "error",
+        message: "Could not open share sheet. Try Download Card instead.",
       });
     } finally {
       downloadInFlightRef.current = false;
@@ -204,7 +313,7 @@ export default function HomePage() {
           <div className="aurora bottom-[-200px] left-1/2 h-[340px] w-[340px] -translate-x-1/2 bg-[#34a853] opacity-[0.05]" />
         </div>
 
-        <div className="relative mx-auto w-full max-w-[1280px] px-4 pb-16 pt-8 sm:px-6 sm:pb-20 sm:pt-10 lg:px-8 lg:pb-24">
+        <div className="relative mx-auto w-full max-w-[1280px] px-4 pb-10 pt-5 sm:px-6 sm:pb-20 sm:pt-10 lg:px-8 lg:pb-24">
           <section aria-labelledby="page-title" className="lg:flex lg:items-end lg:justify-between lg:gap-12">
             <div className="anim-rise min-w-0">
               <span className="inline-flex items-center gap-2 rounded-full border border-[#d2e3fc] bg-[#f5f9ff] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#1a5dc8]">
@@ -216,59 +325,59 @@ export default function HomePage() {
                 ref={headingRef}
                 id="page-title"
                 tabIndex={-1}
-                className="mt-4 max-w-[900px] text-balance text-[34px] font-semibold leading-[1.05] tracking-[-0.045em] text-ink outline-none sm:text-[44px] lg:text-[54px]"
+                className="mt-3.5 max-w-[900px] text-balance text-[30px] font-semibold leading-[1.06] tracking-[-0.045em] text-ink outline-none sm:mt-4 sm:text-[44px] lg:text-[54px]"
               >
                 Congratulations,
                 <br />
                 <span className="break-words">{displayName}!</span>
               </h1>
 
-              <div aria-hidden="true" className="mt-5 flex h-1.5 w-24 overflow-hidden rounded-full">
+              <div aria-hidden="true" className="mt-4 flex h-1.5 w-24 overflow-hidden rounded-full sm:mt-5">
                 <span className="flex-1 bg-google-blue" />
                 <span className="flex-1 bg-google-red" />
                 <span className="flex-1 bg-google-yellow" />
                 <span className="flex-1 bg-google-green" />
               </div>
 
-              <p className="mt-5 max-w-[630px] text-[14px] leading-6 text-muted sm:text-[15px] sm:leading-7">
+              <p className="mt-4 max-w-[630px] text-[13.5px] leading-6 text-muted sm:mt-5 sm:text-[15px] sm:leading-7">
                 A brilliant finish. You&rsquo;ve completed the Learn with Communities challenge with{" "}
                 <span className="font-semibold text-ink-soft">{participant.skillBadges} skill badges</span>.
                 Add a photo and make your {meta.name} milestone card yours to share.
               </p>
             </div>
 
-            <div className="anim-rise delay-75ms mt-8 flex flex-col gap-5 sm:max-w-[440px] lg:mt-0 lg:w-[350px] lg:shrink-0">
+            <div className="anim-rise delay-75ms mt-6 flex flex-col gap-4 sm:mt-8 sm:max-w-[440px] sm:gap-5 lg:mt-0 lg:w-[350px] lg:shrink-0">
               <div className="flex justify-center">
                 <Image
                   src="/LwC1.png"
                   alt="Google Cloud Learn With Communities"
                   width={2940}
                   height={1371}
-                  className="h-auto w-[240px] sm:w-[270px] lg:w-[290px]"
+                  className="h-auto w-[195px] sm:w-[270px] lg:w-[290px]"
                   priority
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-2xl border border-line bg-white/90 p-4 shadow-[0_1px_2px_rgba(60,64,67,0.04)] backdrop-blur-sm">
+                <div className="rounded-2xl border border-line bg-white/90 p-3.5 shadow-[0_1px_2px_rgba(60,64,67,0.04)] backdrop-blur-sm sm:p-4">
                   <span
-                    className={`grid h-9 w-9 place-items-center rounded-xl ${
+                    className={`grid h-8 w-8 place-items-center rounded-xl sm:h-9 sm:w-9 ${
                       isGold ? "bg-[#fdf6e2] text-[#9a6f12]" : "bg-[#eef4ff] text-[#1a5dc8]"
                     }`}
                   >
                     <MilestoneIcon className="h-[17px] w-[17px]" aria-hidden="true" />
                   </span>
-                  <p className="mt-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-slate-400">Milestone</p>
-                  <p className="mt-1 text-[17px] font-semibold tracking-[-0.01em] text-ink">{meta.name}</p>
+                  <p className="mt-2.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-slate-400 sm:mt-3">Milestone</p>
+                  <p className="mt-0.5 text-[16px] font-semibold tracking-[-0.01em] text-ink sm:mt-1 sm:text-[17px]">{meta.name}</p>
                   <p className="mt-0.5 text-[11px] text-muted">Milestone {participant.milestone}</p>
                 </div>
 
-                <div className="rounded-2xl border border-line bg-white/90 p-4 shadow-[0_1px_2px_rgba(60,64,67,0.04)] backdrop-blur-sm">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#e6f4ea] text-[#137333]">
+                <div className="rounded-2xl border border-line bg-white/90 p-3.5 shadow-[0_1px_2px_rgba(60,64,67,0.04)] backdrop-blur-sm sm:p-4">
+                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#e6f4ea] text-[#137333] sm:h-9 sm:w-9">
                     <Award className="h-[17px] w-[17px]" aria-hidden="true" />
                   </span>
-                  <p className="mt-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-slate-400">Skill badges</p>
-                  <p className="mt-1 text-[17px] font-semibold tracking-[-0.01em] text-ink">
+                  <p className="mt-2.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-slate-400 sm:mt-3">Skill badges</p>
+                  <p className="mt-0.5 text-[16px] font-semibold tracking-[-0.01em] text-ink sm:mt-1 sm:text-[17px]">
                     {participant.skillBadges}
                     <span className="ml-1 text-[11px] font-medium text-muted">completed</span>
                   </p>
@@ -277,7 +386,7 @@ export default function HomePage() {
             </div>
           </section>
 
-          <div className="mt-10 grid gap-6 lg:mt-12 lg:grid-cols-[minmax(0,1fr)_minmax(340px,430px)] lg:gap-8 xl:gap-10">
+          <div className="mt-7 grid gap-6 sm:mt-10 lg:mt-12 lg:grid-cols-[minmax(0,1fr)_minmax(340px,430px)] lg:gap-8 xl:gap-10">
             <div className="min-w-0">
               <div className="space-y-4 sm:space-y-5">
                 <section
@@ -303,8 +412,9 @@ export default function HomePage() {
                 </section>
 
                 <section
+                  ref={photoSectionRef}
                   aria-labelledby="photo-heading"
-                  className="rounded-3xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(60,64,67,0.04)] sm:p-6"
+                  className="scroll-mt-24 rounded-3xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(60,64,67,0.04)] sm:p-6"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -325,14 +435,26 @@ export default function HomePage() {
                     )}
                   </div>
                   <div className="mt-4">
-                    <PhotoUploader photo={photo} onPhotoChange={handlePhotoChange} />
+                    <PhotoUploader
+                      photo={photo}
+                      onPhotoChange={handlePhotoChange}
+                      onReframeDone={() => {
+                        if (window.matchMedia("(max-width: 1023px)").matches) {
+                          previewSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }
+                      }}
+                    />
                   </div>
                 </section>
               </div>
             </div>
 
-            <div className="mx-auto w-full max-w-[430px] min-w-0 lg:mx-0 lg:max-w-none">
-              <section aria-labelledby="preview-heading" className="preview-sticky">
+            <div className="mx-auto w-full max-w-[330px] min-w-0 sm:max-w-[380px] lg:mx-0 lg:max-w-none">
+              <section
+                ref={previewSectionRef}
+                aria-labelledby="preview-heading"
+                className="preview-sticky scroll-mt-24"
+              >
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <span className="status-dot h-1.5 w-1.5 rounded-full bg-google-green" aria-hidden="true" />
@@ -353,31 +475,55 @@ export default function HomePage() {
                   />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => void handleDownload()}
-                  disabled={!photo || isDownloading}
-                  aria-busy={isDownloading}
-                  aria-describedby="download-status"
-                  className="mt-5 flex h-[54px] w-full items-center justify-center gap-2.5 rounded-2xl bg-[#1a73e8] px-5 text-[14px] font-semibold text-white shadow-[0_12px_30px_-12px_rgba(26,115,232,0.8)] transition hover:bg-[#1765cc] hover:shadow-[0_16px_34px_-14px_rgba(26,115,232,0.9)] active:scale-[0.995] disabled:cursor-not-allowed disabled:bg-[#e8eaed] disabled:text-[#80868b] disabled:shadow-none"
-                >
-                  {isDownloading ? (
-                    <>
-                      <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
-                      Preparing your card…
-                    </>
-                  ) : hasDownloaded ? (
-                    <>
-                      <Check className="h-[18px] w-[18px]" aria-hidden="true" />
-                      Download again
-                    </>
-                  ) : (
-                    <>
-                      <Download className="h-[18px] w-[18px]" aria-hidden="true" />
-                      Download Card
-                    </>
-                  )}
-                </button>
+                <div className="mt-5 flex flex-col gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleDownload()}
+                    disabled={!photo || isDownloading}
+                    aria-busy={isDownloading}
+                    aria-describedby="download-status"
+                    className="flex h-[54px] w-full items-center justify-center gap-2.5 rounded-2xl bg-[#1a73e8] px-5 text-[14px] font-semibold text-white shadow-[0_12px_30px_-12px_rgba(26,115,232,0.8)] transition hover:bg-[#1765cc] hover:shadow-[0_16px_34px_-14px_rgba(26,115,232,0.9)] active:scale-[0.995] disabled:cursor-not-allowed disabled:bg-[#e8eaed] disabled:text-[#80868b] disabled:shadow-none"
+                  >
+                    {isDownloading ? (
+                      <>
+                        <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
+                        Preparing your card…
+                      </>
+                    ) : hasDownloaded ? (
+                      <>
+                        <Check className="h-[18px] w-[18px]" aria-hidden="true" />
+                        Download again
+                      </>
+                    ) : (
+                      <>
+                        <Download className="h-[18px] w-[18px]" aria-hidden="true" />
+                        Download Card
+                      </>
+                    )}
+                  </button>
+
+                  {canShare && photo ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleShareCard()}
+                      disabled={isDownloading}
+                      className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-[#dadce0] bg-white px-4 text-[13.5px] font-semibold text-ink transition hover:bg-[#f8f9fa] active:scale-[0.995] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <Share2 className="h-4 w-4 text-[#1a73e8]" aria-hidden="true" />
+                      Share / Save to Photos
+                    </button>
+                  ) : null}
+
+                  {generatedCard ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowMobileSaveModal(true)}
+                      className="text-center text-[12px] font-medium text-[#1a73e8] hover:underline lg:hidden"
+                    >
+                      Open full image to long-press &amp; save
+                    </button>
+                  ) : null}
+                </div>
 
                 <p
                   id="download-status"
@@ -401,7 +547,7 @@ export default function HomePage() {
         </div>
       </main>
 
-      <footer className="border-t border-line/80 bg-white">
+      <footer className="border-t border-line/80 bg-white pb-24 lg:pb-0">
         <div className="mx-auto flex w-full max-w-[1280px] flex-col items-center justify-between gap-2 px-4 py-6 text-[11px] text-slate-400 sm:flex-row sm:px-6 lg:px-8">
           <p className="flex items-center gap-2">
             <span className="flex items-center gap-1" aria-hidden="true">
@@ -415,6 +561,65 @@ export default function HomePage() {
           <p>Made for your milestone moment.</p>
         </div>
       </footer>
+
+      {/* Mobile Sticky Bottom Action Bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line/90 bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_30px_-12px_rgba(60,64,67,0.18)] backdrop-blur-lg lg:hidden">
+        {!photo ? (
+          <div className="mx-auto flex max-w-[520px] items-center justify-between gap-3">
+            <p className="min-w-0 text-[12.5px] font-medium text-ink-soft">
+              Add a photo to unlock your card download.
+            </p>
+            <button
+              type="button"
+              onClick={() => photoSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#1a73e8] px-4 text-[13px] font-semibold text-white shadow-sm active:scale-[0.98]"
+            >
+              <ImagePlus className="h-4 w-4" aria-hidden="true" />
+              Add Photo
+            </button>
+          </div>
+        ) : (
+          <div className="mx-auto flex max-w-[520px] items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleDownload()}
+              disabled={isDownloading}
+              aria-busy={isDownloading}
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1a73e8] px-4 text-[14px] font-semibold text-white shadow-[0_8px_22px_-10px_rgba(26,115,232,0.85)] transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
+            >
+              {isDownloading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Preparing…
+                </>
+              ) : hasDownloaded ? (
+                <>
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  Download Again
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Download Card
+                </>
+              )}
+            </button>
+
+            {canShare ? (
+              <button
+                type="button"
+                onClick={() => void handleShareCard()}
+                disabled={isDownloading}
+                aria-label="Share or save card to photos"
+                className="inline-flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#dadce0] bg-white px-4 text-[13.5px] font-semibold text-ink active:scale-[0.99] disabled:opacity-60"
+              >
+                <Share2 className="h-4 w-4 text-[#1a73e8]" aria-hidden="true" />
+                Share
+              </button>
+            ) : null}
+          </div>
+        )}
+      </div>
 
       <div aria-hidden="true" className="pointer-events-none fixed left-[-10000px] top-0">
         <CardVisual
@@ -431,6 +636,18 @@ export default function HomePage() {
         displayName={displayName}
         open={showCelebration}
         onClose={handleCloseCelebration}
+      />
+
+      <MobileSaveCardModal
+        open={showMobileSaveModal}
+        imageUrl={generatedCard?.url ?? null}
+        fileName={generatedCard?.fileName ?? "GDGOC-Milestone-Card.png"}
+        canShare={canShare}
+        onClose={() => setShowMobileSaveModal(false)}
+        onDownloadAgain={() => {
+          if (generatedCard) triggerBlobDownload(generatedCard.blob, generatedCard.fileName);
+        }}
+        onShare={() => void handleShareCard()}
       />
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />

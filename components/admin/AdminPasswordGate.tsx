@@ -125,7 +125,7 @@ export function AdminPasswordGate({ onAuthenticated }: AdminPasswordGateProps) {
                       }}
                       placeholder="Enter password"
                       aria-invalid={Boolean(error)}
-                      className={`h-12 w-full rounded-xl border bg-white pl-10 pr-11 text-[14px] text-ink shadow-[0_1px_2px_rgba(60,64,67,0.04)] outline-none transition placeholder:text-slate-400 focus:ring-4 ${
+                      className={`h-12 w-full rounded-xl border bg-white pl-10 pr-11 text-[16px] text-ink shadow-[0_1px_2px_rgba(60,64,67,0.04)] outline-none transition placeholder:text-[14px] placeholder:text-slate-400 focus:ring-4 sm:text-[14px] ${
                         error
                           ? "border-[#d93025] focus:border-[#d93025] focus:ring-[#d93025]/10"
                           : "border-[#dadce0] focus:border-google-blue focus:ring-google-blue/10"

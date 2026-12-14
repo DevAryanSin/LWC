@@ -270,7 +270,7 @@ export function PhotoCircleEditor({ photo, onCropChange, onDone }: PhotoCircleEd
             }`}
           >
             <Move className="h-3 w-3" />
-            Drag to reframe
+            Drag or pinch to reframe
           </div>
         </div>
 
@@ -280,16 +280,16 @@ export function PhotoCircleEditor({ photo, onCropChange, onDone }: PhotoCircleEd
             <span className="tabular-nums font-semibold text-ink">{photo.crop.zoom.toFixed(2)}×</span>
           </div>
 
-          <div className="mt-1.5 flex items-center gap-2">
+          <div className="mt-2 flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setZoom(photo.crop.zoom - PHOTO_ZOOM_STEP)}
               disabled={atMinZoom}
               aria-label="Zoom out"
               title="Zoom out"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-white text-ink-soft transition hover:border-[#a8dab5] hover:bg-[#f1faf4] disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-ink-soft transition hover:border-[#a8dab5] hover:bg-[#f1faf4] disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:w-8 sm:rounded-lg"
             >
-              <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <ZoomOut className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
             </button>
 
             <input
@@ -301,7 +301,7 @@ export function PhotoCircleEditor({ photo, onCropChange, onDone }: PhotoCircleEd
               onChange={(event) => setZoom(Number(event.target.value))}
               aria-label="Zoom photo"
               aria-valuetext={`${photo.crop.zoom.toFixed(2)} times`}
-              className="h-2 w-full cursor-pointer accent-[#1a73e8]"
+              className="h-3 w-full cursor-pointer accent-[#1a73e8] sm:h-2"
             />
 
             <button
@@ -310,9 +310,9 @@ export function PhotoCircleEditor({ photo, onCropChange, onDone }: PhotoCircleEd
               disabled={atMaxZoom}
               aria-label="Zoom in"
               title="Zoom in"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-white text-ink-soft transition hover:border-[#a8dab5] hover:bg-[#f1faf4] disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-ink-soft transition hover:border-[#a8dab5] hover:bg-[#f1faf4] disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:w-8 sm:rounded-lg"
             >
-              <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+              <ZoomIn className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
             </button>
           </div>
 
@@ -321,7 +321,7 @@ export function PhotoCircleEditor({ photo, onCropChange, onDone }: PhotoCircleEd
               type="button"
               onClick={handleReset}
               disabled={atDefault}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 text-[11.5px] font-medium text-muted transition hover:border-slate-300 hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-[12px] font-medium text-muted transition hover:border-slate-300 hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 sm:h-8 sm:rounded-lg sm:px-2.5 sm:text-[11.5px]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Reset framing
@@ -331,10 +331,10 @@ export function PhotoCircleEditor({ photo, onCropChange, onDone }: PhotoCircleEd
               <button
                 type="button"
                 onClick={onDone}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#137333] px-3 text-[11.5px] font-semibold text-white transition hover:bg-[#0f5e2a]"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#137333] px-4 text-[12.5px] font-semibold text-white transition hover:bg-[#0f5e2a] sm:h-8 sm:rounded-lg sm:px-3 sm:text-[11.5px]"
               >
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                Done
+                Done framing
               </button>
             ) : null}
           </div>

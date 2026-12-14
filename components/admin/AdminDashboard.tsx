@@ -617,7 +617,7 @@ export function AdminDashboard({
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Search by name, email, access code, badge name, or notes…"
-                    className="h-10 w-full rounded-xl border border-[#dadce0] bg-white pl-10 pr-3.5 text-[13.5px] text-ink outline-none transition placeholder:text-slate-400 focus:border-google-blue focus:ring-4 focus:ring-google-blue/10"
+                    className="h-10 w-full rounded-xl border border-[#dadce0] bg-white pl-10 pr-3.5 text-[16px] text-ink outline-none transition placeholder:text-[13.5px] placeholder:text-slate-400 focus:border-google-blue focus:ring-4 focus:ring-google-blue/10 sm:text-[13.5px]"
                   />
                 </div>
 
@@ -809,8 +809,153 @@ export function AdminDashboard({
               </section>
             ) : null}
 
-            {/* Participants Table */}
-            <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(60,64,67,0.04)]">
+            {/* Mobile Participant Cards (< md) */}
+            <section className="space-y-3 md:hidden" aria-label="Participants list">
+              {filteredParticipants.length === 0 ? (
+                <div className="rounded-2xl border border-line bg-white px-6 py-12 text-center">
+                  <p className="text-[14px] font-semibold text-ink">No matching participants</p>
+                  <p className="mt-1 text-[12.5px] text-muted">
+                    Try adjusting your search query or filters.
+                  </p>
+                </div>
+              ) : (
+                filteredParticipants.map((p) => {
+                  const isGold = p.milestone === 1;
+                  const isCodeVisible = showAllCodes || revealedEmails.has(p.email);
+                  return (
+                    <article
+                      key={p.email}
+                      onClick={() => setDrawerEmail(p.email)}
+                      className={`rounded-2xl border bg-white p-4 shadow-[0_1px_2px_rgba(60,64,67,0.04)] transition active:scale-[0.995] ${
+                        selectedEmails.has(p.email) ? "border-[#a8c7fa] bg-[#f8fbff]" : "border-line"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${p.name}`}
+                            checked={selectedEmails.has(p.email)}
+                            onClick={(event) => event.stopPropagation()}
+                            onChange={() => toggleRowSelection(p.email)}
+                            className="mt-1 h-4 w-4 shrink-0 rounded border-[#dadce0] accent-[#1a73e8]"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono text-[11px] text-slate-400">#{p.id}</span>
+                              <h3 className="truncate text-[14.5px] font-semibold text-ink">{p.name}</h3>
+                              {p.isNameEdited ? (
+                                <span className="rounded bg-[#e8f0fe] px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-[#1967d2]">
+                                  Edited
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="mt-0.5 truncate text-[12px] text-muted">{p.email}</p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                            isGold ? "bg-[#fdf6e2] text-[#9a6f12]" : "bg-[#eef4ff] text-[#1a5dc8]"
+                          }`}
+                        >
+                          {isGold ? (
+                            <Medal className="h-3 w-3" aria-hidden="true" />
+                          ) : (
+                            <Gem className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          {isGold ? "Gold" : "Diamond"}
+                        </span>
+                      </div>
+
+                      <div
+                        className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-line bg-[#f8f9fa] px-3 py-2"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <code className="min-w-0 truncate font-mono text-[11.5px] text-ink">
+                          {isCodeVisible ? p.accessCode : maskAccessCode(p.accessCode)}
+                        </code>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => toggleRevealCode(p.email)}
+                            aria-label={isCodeVisible ? "Hide code" : "Show code"}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-slate-500"
+                          >
+                            {isCodeVisible ? (
+                              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopy(p.accessCode, "access code", `mcode:${p.email}`)}
+                            aria-label={`Copy access code for ${p.name}`}
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-white px-2.5 text-[11.5px] font-semibold text-ink-soft"
+                          >
+                            {copiedKey === `mcode:${p.email}` ? (
+                              <Check className="h-3.5 w-3.5 text-google-green" aria-hidden="true" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            Copy
+                          </button>
+                        </div>
+                      </div>
+
+                      <div
+                        className="mt-3 flex flex-wrap items-center justify-between gap-2"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                              p.accessCodeRedeemed
+                                ? "bg-[#e6f4ea] text-[#137333]"
+                                : "bg-[#fce8e6] text-[#c5221f]"
+                            }`}
+                          >
+                            Code: {p.accessCodeRedeemed ? "Yes" : "No"}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() =>
+                              void handleUpdateParticipant(
+                                p.email,
+                                { cardRedeemed: !p.cardRedeemed },
+                                `${p.name}: Card marked ${!p.cardRedeemed ? "redeemed" : "not redeemed"}.`,
+                              )
+                            }
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                              p.cardRedeemed
+                                ? "bg-[#e6f4ea] text-[#137333]"
+                                : p.signedInCount > 0
+                                  ? "bg-[#e8f0fe] text-[#1967d2]"
+                                  : "bg-[#f1f3f4] text-muted"
+                            }`}
+                          >
+                            Card: {p.cardRedeemed ? "Redeemed" : p.signedInCount > 0 ? "Signed In" : "Not Claimed"}
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setDrawerEmail(p.email)}
+                          className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-[11.5px] font-semibold text-[#1a73e8]"
+                        >
+                          Edit &amp; Details
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </section>
+
+            {/* Desktop Participants Table (>= md) */}
+            <section className="hidden overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(60,64,67,0.04)] md:block">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[1060px] border-collapse text-left">
                   <thead>

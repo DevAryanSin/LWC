@@ -160,7 +160,7 @@ export function SignInForm({ onAuthenticated }: SignInFormProps) {
                 aria-invalid={Boolean(fieldErrors.email)}
                 aria-describedby={fieldErrors.email ? "email-error" : undefined}
                 placeholder="you@example.com"
-                className={`h-12 w-full rounded-xl border bg-white pl-10 pr-3.5 text-[14px] text-ink shadow-[0_1px_2px_rgba(60,64,67,0.04)] outline-none transition placeholder:text-slate-400 focus:ring-4 ${
+                className={`h-12 w-full rounded-xl border bg-white pl-10 pr-3.5 text-[16px] text-ink shadow-[0_1px_2px_rgba(60,64,67,0.04)] outline-none transition placeholder:text-[14px] placeholder:text-slate-400 focus:ring-4 sm:text-[14px] ${
                   fieldErrors.email
                     ? "border-[#d93025] focus:border-[#d93025] focus:ring-[#d93025]/10"
                     : "border-[#dadce0] focus:border-google-blue focus:ring-google-blue/10"
@@ -200,7 +200,7 @@ export function SignInForm({ onAuthenticated }: SignInFormProps) {
                 aria-invalid={Boolean(fieldErrors.accessCode)}
                 aria-describedby={fieldErrors.accessCode ? "access-code-error" : "access-code-help"}
                 placeholder="Paste your access code"
-                className={`h-12 w-full rounded-xl border bg-white pl-10 pr-11 text-[13px] tracking-[0.02em] text-ink shadow-[0_1px_2px_rgba(60,64,67,0.04)] outline-none transition placeholder:text-[13px] placeholder:tracking-normal placeholder:text-slate-400 focus:ring-4 ${
+                className={`h-12 w-full rounded-xl border bg-white pl-10 pr-11 text-[16px] tracking-[0.02em] text-ink shadow-[0_1px_2px_rgba(60,64,67,0.04)] outline-none transition placeholder:text-[13px] placeholder:tracking-normal placeholder:text-slate-400 focus:ring-4 sm:text-[13px] ${
                   fieldErrors.accessCode
                     ? "border-[#d93025] focus:border-[#d93025] focus:ring-[#d93025]/10"
                     : "border-[#dadce0] focus:border-google-blue focus:ring-google-blue/10"

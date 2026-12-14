@@ -99,7 +99,7 @@ export function EditableName({ value, onSave }: EditableNameProps) {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
             type="submit"
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#1a73e8] px-4 text-[13px] font-semibold text-white shadow-[0_6px_16px_-8px_rgba(26,115,232,0.8)] transition hover:bg-[#1765cc] active:scale-[0.98]"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#1a73e8] px-4 text-[13px] font-semibold text-white shadow-[0_6px_16px_-8px_rgba(26,115,232,0.8)] transition hover:bg-[#1765cc] active:scale-[0.98] sm:h-10"
           >
             <Check className="h-4 w-4" aria-hidden="true" />
             Save name
@@ -107,7 +107,7 @@ export function EditableName({ value, onSave }: EditableNameProps) {
           <button
             type="button"
             onClick={cancelEditing}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium text-muted transition hover:bg-[#f1f3f4] hover:text-ink"
+            className="inline-flex h-11 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium text-muted transition hover:bg-[#f1f3f4] hover:text-ink sm:h-10"
           >
             <X className="h-4 w-4" aria-hidden="true" />
             Cancel
