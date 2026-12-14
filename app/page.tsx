@@ -131,6 +131,16 @@ export default function HomePage() {
         buildCardFileName(displayName, participant.milestone),
       );
       setHasDownloaded(true);
+      void fetch("/api/participant-activity", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: participant.email,
+          accessCode: participant.accessCode,
+          event: "card_downloaded",
+          displayName,
+        }),
+      }).catch(() => {});
       setToast({
         id: Date.now(),
         tone: "success",

@@ -65,7 +65,23 @@ export function SignInForm({ onAuthenticated }: SignInFormProps) {
     setIsSubmitting(true);
     await new Promise((resolve) => setTimeout(resolve, VERIFY_DELAY_MS));
 
-    const participant = findParticipant(trimmedEmail, trimmedCode);
+    let participant: Participant | undefined;
+    try {
+      const response = await fetch("/api/participant-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmedEmail, accessCode: trimmedCode }),
+      });
+
+      if (response.ok) {
+        const data = (await response.json()) as { participant?: Participant };
+        participant = data.participant;
+      } else if (response.status !== 401) {
+        participant = findParticipant(trimmedEmail, trimmedCode);
+      }
+    } catch {
+      participant = findParticipant(trimmedEmail, trimmedCode);
+    }
 
     if (!participant) {
       setIsSubmitting(false);
