@@ -4,11 +4,14 @@ import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, ShieldCheck } from
 import { useRef, useState, type FormEvent } from "react";
 import { Brand } from "@/components/Brand";
 
+import type { AdminSecurityWarnings } from "@/components/admin/AdminConsole";
+
 interface AdminPasswordGateProps {
-  onAuthenticated: (usingDefaultPassword: boolean) => void;
+  configured: boolean;
+  onAuthenticated: (warnings?: AdminSecurityWarnings) => void;
 }
 
-export function AdminPasswordGate({ onAuthenticated }: AdminPasswordGateProps) {
+export function AdminPasswordGate({ configured, onAuthenticated }: AdminPasswordGateProps) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
@@ -43,8 +46,8 @@ export function AdminPasswordGate({ onAuthenticated }: AdminPasswordGateProps) {
         return;
       }
 
-      const data = (await response.json()) as { usingDefaultPassword?: boolean };
-      onAuthenticated(Boolean(data.usingDefaultPassword));
+      const data = (await response.json()) as { securityWarnings?: AdminSecurityWarnings };
+      onAuthenticated(data.securityWarnings);
     } catch {
       setError("Network error while verifying password. Please try again.");
       setIsSubmitting(false);
@@ -92,6 +95,19 @@ export function AdminPasswordGate({ onAuthenticated }: AdminPasswordGateProps) {
               </p>
 
               <form onSubmit={(event) => void handleSubmit(event)} noValidate className="mt-6 space-y-5">
+                {!configured ? (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2.5 rounded-xl border border-[#fde293] bg-[#fef7e0] px-3.5 py-3 text-[12.5px] leading-5 text-[#7c5300]"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#b06000]" aria-hidden="true" />
+                    <span>
+                      Admin access is disabled until <code className="font-mono font-semibold">ADMIN_PASSWORD</code>{" "}
+                      is configured on the server.
+                    </span>
+                  </div>
+                ) : null}
+
                 {error ? (
                   <div
                     role="alert"
@@ -148,7 +164,7 @@ export function AdminPasswordGate({ onAuthenticated }: AdminPasswordGateProps) {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={!configured || isSubmitting}
                   className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1a73e8] px-4 text-[14px] font-semibold text-white shadow-[0_10px_24px_-12px_rgba(26,115,232,0.85)] transition hover:bg-[#1765cc] active:scale-[0.995] disabled:cursor-wait disabled:bg-[#6b9fe8]"
                 >
                   {isSubmitting ? (

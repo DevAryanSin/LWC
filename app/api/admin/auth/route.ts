@@ -3,25 +3,35 @@ import {
   ADMIN_COOKIE_NAME,
   createAdminSessionToken,
   getAdminCookieOptions,
+  getAdminSecurityWarnings,
+  isAdminAuthConfigured,
   isAdminAuthenticated,
-  isUsingDefaultAdminPassword,
   verifyAdminPassword,
 } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const authenticated = await isAdminAuthenticated();
+  const configured = isAdminAuthConfigured();
+  const authenticated = configured ? await isAdminAuthenticated() : false;
   return NextResponse.json(
     {
+      configured,
       authenticated,
-      usingDefaultPassword: authenticated ? isUsingDefaultAdminPassword() : false,
+      securityWarnings: authenticated ? getAdminSecurityWarnings() : undefined,
     },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
 
 export async function POST(request: Request) {
+  if (!isAdminAuthConfigured()) {
+    return NextResponse.json(
+      { error: "Admin console is not configured. Set ADMIN_PASSWORD on the server." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   let password = "";
   try {
     const body = (await request.json()) as { password?: unknown };
@@ -29,7 +39,10 @@ export async function POST(request: Request) {
       password = body.password;
     }
   } catch {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid request body." },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   if (!verifyAdminPassword(password)) {
@@ -43,7 +56,7 @@ export async function POST(request: Request) {
   const response = NextResponse.json(
     {
       ok: true,
-      usingDefaultPassword: isUsingDefaultAdminPassword(),
+      securityWarnings: getAdminSecurityWarnings(),
     },
     { headers: { "Cache-Control": "no-store" } },
   );

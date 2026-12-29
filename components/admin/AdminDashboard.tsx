@@ -39,8 +39,10 @@ import {
 import { MAX_DISPLAY_NAME_LENGTH, normalizeDisplayName } from "@/lib/names";
 import type { AdminParticipantRecord, AdminStats, ParticipantOverride } from "@/lib/types";
 
+import type { AdminSecurityWarnings } from "@/components/admin/AdminConsole";
+
 interface AdminDashboardProps {
-  initialUsingDefaultPassword: boolean;
+  initialSecurityWarnings: AdminSecurityWarnings;
   onSignedOut: () => void;
 }
 
@@ -55,18 +57,19 @@ interface DashboardResponse {
   stats: AdminStats;
   storageMode: "workspace" | "tmp" | "memory";
   overrides: Record<string, ParticipantOverride>;
-  usingDefaultPassword?: boolean;
+  securityWarnings?: AdminSecurityWarnings;
 }
 
 export function AdminDashboard({
-  initialUsingDefaultPassword,
+  initialSecurityWarnings,
   onSignedOut,
 }: AdminDashboardProps) {
   const [participants, setParticipants] = useState<AdminParticipantRecord[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [overrides, setOverrides] = useState<Record<string, ParticipantOverride>>({});
   const [storageMode, setStorageMode] = useState<"workspace" | "tmp" | "memory">("workspace");
-  const [usingDefaultPassword, setUsingDefaultPassword] = useState(initialUsingDefaultPassword);
+  const [securityWarnings, setSecurityWarnings] =
+    useState<AdminSecurityWarnings>(initialSecurityWarnings);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -106,8 +109,8 @@ export function AdminDashboard({
     setStats(payload.stats);
     setStorageMode(payload.storageMode);
     setOverrides(payload.overrides ?? {});
-    if (typeof payload.usingDefaultPassword === "boolean") {
-      setUsingDefaultPassword(payload.usingDefaultPassword);
+    if (payload.securityWarnings) {
+      setSecurityWarnings(payload.securityWarnings);
     }
   }, []);
 
@@ -491,14 +494,24 @@ export function AdminDashboard({
       </header>
 
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
-        {usingDefaultPassword ? (
+        {securityWarnings.weakPassword || securityWarnings.missingSessionSecret ? (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#fde293] bg-[#fef7e0] px-4 py-3 text-[12.5px] text-[#7c5300]">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-[#b06000]" aria-hidden="true" />
-              <span>
-                Using fallback admin password. Set <code className="font-mono font-semibold">ADMIN_PASSWORD</code> in
-                your environment variables for production security.
-              </span>
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#b06000]" aria-hidden="true" />
+              <div className="space-y-1">
+                {securityWarnings.weakPassword ? (
+                  <p>
+                    <code className="font-mono font-semibold">ADMIN_PASSWORD</code> is short or matches the legacy
+                    compromised default. Rotate it to a strong random password (12+ characters).
+                  </p>
+                ) : null}
+                {securityWarnings.missingSessionSecret ? (
+                  <p>
+                    Set a dedicated <code className="font-mono font-semibold">ADMIN_SESSION_SECRET</code> (32+ random
+                    bytes) in your environment variables for independent session signing.
+                  </p>
+                ) : null}
+              </div>
             </div>
           </div>
         ) : null}

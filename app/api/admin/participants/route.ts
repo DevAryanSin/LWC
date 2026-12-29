@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated, isUsingDefaultAdminPassword } from "@/lib/admin-auth";
+import { getAdminSecurityWarnings, isAdminAuthenticated } from "@/lib/admin-auth";
 import {
   type AdminParticipantPatch,
   bulkUpdateParticipants,
@@ -30,7 +30,7 @@ export async function GET() {
   return NextResponse.json(
     {
       ...data,
-      usingDefaultPassword: isUsingDefaultAdminPassword(),
+      securityWarnings: getAdminSecurityWarnings(),
     },
     { headers: { "Cache-Control": "no-store" } },
   );
@@ -66,7 +66,7 @@ export async function PATCH(request: Request) {
         {
           ...data,
           importedCount,
-          usingDefaultPassword: isUsingDefaultAdminPassword(),
+          securityWarnings: getAdminSecurityWarnings(),
         },
         { headers: { "Cache-Control": "no-store" } },
       );
@@ -94,7 +94,7 @@ export async function PATCH(request: Request) {
       {
         ...data,
         updatedCount,
-        usingDefaultPassword: isUsingDefaultAdminPassword(),
+        securityWarnings: getAdminSecurityWarnings(),
       },
       { headers: { "Cache-Control": "no-store" } },
     );
@@ -110,7 +110,7 @@ export async function PATCH(request: Request) {
       {
         ...data,
         updatedRecord: result.record,
-        usingDefaultPassword: isUsingDefaultAdminPassword(),
+        securityWarnings: getAdminSecurityWarnings(),
       },
       { headers: { "Cache-Control": "no-store" } },
     );
