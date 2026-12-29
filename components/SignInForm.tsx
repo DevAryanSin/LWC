@@ -10,7 +10,6 @@ import {
   Mail,
 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
-import { findParticipant } from "@/data/participants";
 import type { Participant } from "@/lib/types";
 
 interface SignInFormProps {
@@ -66,6 +65,7 @@ export function SignInForm({ onAuthenticated }: SignInFormProps) {
     await new Promise((resolve) => setTimeout(resolve, VERIFY_DELAY_MS));
 
     let participant: Participant | undefined;
+    let errorMessage = "We couldn't verify those details. Check your email and access code, then try again.";
     try {
       const response = await fetch("/api/participant-login", {
         method: "POST",
@@ -76,16 +76,18 @@ export function SignInForm({ onAuthenticated }: SignInFormProps) {
       if (response.ok) {
         const data = (await response.json()) as { participant?: Participant };
         participant = data.participant;
+      } else if (response.status === 429) {
+        errorMessage = "Too many sign-in attempts. Please wait a few minutes and try again.";
       } else if (response.status !== 401) {
-        participant = findParticipant(trimmedEmail, trimmedCode);
+        errorMessage = "Unable to verify your details right now. Please try again shortly.";
       }
     } catch {
-      participant = findParticipant(trimmedEmail, trimmedCode);
+      errorMessage = "Network error while signing in. Please check your connection and try again.";
     }
 
     if (!participant) {
       setIsSubmitting(false);
-      setFormError("We couldn't verify those details. Check your email and access code, then try again.");
+      setFormError(errorMessage);
       requestAnimationFrame(() => codeRef.current?.focus());
       return;
     }

@@ -3,7 +3,6 @@ export type Milestone = 1 | 2;
 export interface Participant {
   name: string;
   email: string;
-  accessCode: string;
   milestone: Milestone;
   skillBadges: number;
 }
@@ -11,6 +10,7 @@ export interface Participant {
 export interface FullReportParticipant extends Participant {
   id: number;
   originalName: string;
+  accessCode: string;
   skillsProfileUrl: string;
   skillsProfileStatus: string;
   developerProfileUrl: string;

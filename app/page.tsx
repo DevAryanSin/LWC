@@ -125,6 +125,7 @@ export default function HomePage() {
       photoRef.current = null;
     }
     clearGeneratedCard();
+    void fetch("/api/participant-login", { method: "DELETE" }).catch(() => {});
 
     setParticipant(null);
     setDisplayName("");
@@ -184,8 +185,6 @@ export default function HomePage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: participant.email,
-        accessCode: participant.accessCode,
         event: "card_downloaded",
         displayName,
       }),
@@ -691,7 +690,7 @@ function SignInView({ onAuthenticated, toast, onDismissToast }: SignInViewProps)
             </p>
             <p className="flex items-center gap-1.5 text-[10.5px] text-slate-400">
               <ShieldCheck className="h-3.5 w-3.5 text-google-green" aria-hidden="true" />
-              Session-only · Your details stay in this browser
+              Session-only · Your photo stays in this browser
             </p>
           </div>
         </div>

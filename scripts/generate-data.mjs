@@ -2,8 +2,27 @@ import fs from "node:fs";
 import path from "node:path";
 
 const csvPath = path.join(process.cwd(), "Learn with communities - FinalFinalReport.csv");
-const outPath = path.join(process.cwd(), "data", "participants.ts");
 const fullReportOutPath = path.join(process.cwd(), "data", "full-report.ts");
+
+function sanitizeControlChars(value) {
+  return value.replace(/[\u0000-\u001F\u007F-\u009F\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069]/g, "");
+}
+
+function assertSafeProfileUrl(raw, fieldName) {
+  if (!raw || raw.toLowerCase() === "not applicable") {
+    return raw;
+  }
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error(`Invalid URL in ${fieldName}: ${raw}`);
+  }
+  if (parsed.protocol !== "https:") {
+    throw new Error(`Unsafe URL protocol in ${fieldName}: ${parsed.protocol}`);
+  }
+  return parsed.toString();
+}
 
 function parseCsv(source) {
   const rows = [];
@@ -76,25 +95,25 @@ const badgeNamesIndex = column("Skill Badges Completed Names");
 const participants = rows
   .filter((row) => row.some((value) => value.trim() !== ""))
   .map((row, index) => {
-    const name = row[nameIndex].trim();
-    const email = row[emailIndex].trim().toLowerCase();
-    const skillsProfileUrl = row[skillsUrlIndex].trim();
-    const skillsProfileStatus = row[skillsStatusIndex].trim();
-    const developerProfileUrl = row[devUrlIndex].trim();
-    const developerProfileStatus = row[devStatusIndex].trim();
-    const accessCode = row[codeIndex].trim();
-    const accessCodeRedemptionStatus = row[redemptionIndex].trim();
+    const name = sanitizeControlChars(row[nameIndex].trim());
+    const email = sanitizeControlChars(row[emailIndex].trim().toLowerCase());
+    const skillsProfileUrl = assertSafeProfileUrl(row[skillsUrlIndex].trim(), "Google Skills Profile URL");
+    const skillsProfileStatus = sanitizeControlChars(row[skillsStatusIndex].trim());
+    const developerProfileUrl = assertSafeProfileUrl(row[devUrlIndex].trim(), "Google Developer Profile URL");
+    const developerProfileStatus = sanitizeControlChars(row[devStatusIndex].trim());
+    const accessCode = sanitizeControlChars(row[codeIndex].trim());
+    const accessCodeRedemptionStatus = sanitizeControlChars(row[redemptionIndex].trim());
     const accessCodeRedeemed = accessCodeRedemptionStatus.toLowerCase() === "yes";
-    const milestoneLabel = row[milestoneIndex].trim();
+    const milestoneLabel = sanitizeControlChars(row[milestoneIndex].trim());
     const milestoneRaw = milestoneLabel.toLowerCase();
-    const gearDigitalBadges = row[gearIndex].trim();
+    const gearDigitalBadges = sanitizeControlChars(row[gearIndex].trim());
     const skillBadges = Number.parseInt(row[badgesIndex].trim(), 10);
     const COMMA_BADGE = "Store, Process, and Manage Data on Google Cloud - Console";
     const COMMA_TOKEN = "Store__COMMA__ Process__COMMA__ and Manage Data on Google Cloud - Console";
     const skillBadgeNames = row[badgeNamesIndex]
       .replaceAll(COMMA_BADGE, COMMA_TOKEN)
       .split(",")
-      .map((item) => item.trim().replaceAll("__COMMA__", ","))
+      .map((item) => sanitizeControlChars(item.trim().replaceAll("__COMMA__", ",")))
       .filter(Boolean);
 
     const milestone = milestoneRaw === "milestone 1" ? 1 : milestoneRaw === "milestone 2" ? 2 : null;
@@ -132,42 +151,6 @@ for (const participant of participants) {
   seen.add(key);
 }
 
-const records = participants
-  .map(
-    (participant) => `  {
-    name: ${JSON.stringify(participant.name)},
-    email: ${JSON.stringify(participant.email)},
-    accessCode: ${JSON.stringify(participant.accessCode)},
-    milestone: ${participant.milestone},
-    skillBadges: ${participant.skillBadges},
-  },`,
-  )
-  .join("\n");
-
-const file = `import type { Participant } from "@/lib/types";
-
-/**
- * Registrations exported from
- * "Learn with communities - FinalFinalReport.csv".
- *
- * This data is intentionally bundled with the client for this MVP. Do not add
- * real credentials to a public build without moving verification server-side.
- */
-export const participants: Participant[] = [
-${records}
-];
-
-export function findParticipant(email: string, accessCode: string): Participant | undefined {
-  const normalizedEmail = email.trim().toLowerCase();
-  const normalizedCode = accessCode.trim();
-
-  return participants.find(
-    (participant) =>
-      participant.email === normalizedEmail && participant.accessCode === normalizedCode,
-  );
-}
-`;
-
 const fullReportRecords = participants
   .map(
     (participant) => `  {
@@ -193,6 +176,10 @@ const fullReportRecords = participants
 
 const fullReportFile = `import type { FullReportParticipant } from "@/lib/types";
 
+if (typeof window !== "undefined") {
+  throw new Error("data/full-report must only be imported on the server.");
+}
+
 /**
  * Full participant report exported from
  * "Learn with communities - FinalFinalReport.csv".
@@ -210,12 +197,11 @@ export function findFullReportParticipant(email: string): FullReportParticipant 
 }
 `;
 
-fs.mkdirSync(path.dirname(outPath), { recursive: true });
-fs.writeFileSync(outPath, file, "utf8");
+fs.mkdirSync(path.dirname(fullReportOutPath), { recursive: true });
 fs.writeFileSync(fullReportOutPath, fullReportFile, "utf8");
 
 const goldCount = participants.filter((participant) => participant.milestone === 1).length;
 const diamondCount = participants.length - goldCount;
 console.log(
-  `Wrote ${participants.length} participants (${goldCount} Gold, ${diamondCount} Diamond) to ${path.relative(process.cwd(), outPath)} and ${path.relative(process.cwd(), fullReportOutPath)}`,
+  `Wrote ${participants.length} participants (${goldCount} Gold, ${diamondCount} Diamond) to ${path.relative(process.cwd(), fullReportOutPath)}`,
 );

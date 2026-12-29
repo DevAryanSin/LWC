@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { constantTimeEqualString } from "@/lib/admin-auth";
 import { findFullReportParticipant, fullReportParticipants } from "@/data/full-report";
 import { normalizeDisplayName } from "@/lib/names";
 import type {
@@ -375,11 +376,30 @@ export function importOverrides(incoming: unknown): { importedCount: number; sto
   return { importedCount, storageMode };
 }
 
+const MAX_EMAIL_LENGTH = 254;
+const MAX_ACCESS_CODE_LENGTH = 256;
+const DUMMY_ACCESS_CODE = "00000000-0000-0000-0000-000000000000";
+
 export function verifyParticipantCredentials(email: string, accessCode: string): Participant | null {
+  if (typeof email !== "string" || typeof accessCode !== "string") {
+    return null;
+  }
   const normalizedEmail = email.trim().toLowerCase();
   const normalizedCode = accessCode.trim();
+  if (
+    !normalizedEmail ||
+    normalizedEmail.length > MAX_EMAIL_LENGTH ||
+    !normalizedCode ||
+    normalizedCode.length > MAX_ACCESS_CODE_LENGTH
+  ) {
+    return null;
+  }
+
   const base = findFullReportParticipant(normalizedEmail);
-  if (!base || base.accessCode !== normalizedCode) {
+  // Always execute a constant-time comparison even when the email does not exist
+  // to avoid timing-based email enumeration.
+  const codeMatches = constantTimeEqualString(base ? base.accessCode : DUMMY_ACCESS_CODE, normalizedCode);
+  if (!base || !codeMatches) {
     return null;
   }
 
@@ -401,21 +421,21 @@ export function verifyParticipantCredentials(email: string, accessCode: string):
   return {
     name: existing?.name || base.originalName,
     email: base.email,
-    accessCode: base.accessCode,
     milestone: base.milestone,
     skillBadges: base.skillBadges,
   };
 }
 
 export function recordParticipantCardDownload(
-  email: string,
-  accessCode: string,
+  authenticatedEmail: string,
   displayName?: string,
 ): boolean {
-  const normalizedEmail = email.trim().toLowerCase();
-  const normalizedCode = accessCode.trim();
+  const normalizedEmail = authenticatedEmail.trim().toLowerCase();
+  if (!normalizedEmail || normalizedEmail.length > MAX_EMAIL_LENGTH) {
+    return false;
+  }
   const base = findFullReportParticipant(normalizedEmail);
-  if (!base || base.accessCode !== normalizedCode) {
+  if (!base) {
     return false;
   }
 

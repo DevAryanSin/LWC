@@ -1,5 +1,9 @@
 import type { FullReportParticipant } from "@/lib/types";
 
+if (typeof window !== "undefined") {
+  throw new Error("data/full-report must only be imported on the server.");
+}
+
 /**
  * Full participant report exported from
  * "Learn with communities - FinalFinalReport.csv".
