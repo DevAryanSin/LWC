@@ -262,7 +262,7 @@ export function AdminDashboard({
       const response = await fetch("/api/admin/participants", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reset_all" }),
+        body: JSON.stringify({ action: "reset_all", confirm: true }),
       });
       if (response.status === 401) {
         onSignedOut();
