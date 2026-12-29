@@ -14,6 +14,8 @@ import { useRef, useState } from "react";
 import { buildAdminExportCsv } from "@/components/admin/admin-utils";
 import type { AdminParticipantRecord, ParticipantOverride } from "@/lib/types";
 
+const MAX_BACKUP_FILE_BYTES = 512 * 1024;
+
 interface AdminToolsModalProps {
   open: boolean;
   onClose: () => void;
@@ -21,6 +23,7 @@ interface AdminToolsModalProps {
   overrides: Record<string, ParticipantOverride>;
   onCopy: (text: string, label: string) => void;
   onImportOverrides: (overrides: unknown) => Promise<void>;
+  onImportError: (message: string) => void;
   onResetAll: () => Promise<void>;
   isSaving: boolean;
 }
@@ -32,6 +35,7 @@ export function AdminToolsModal({
   overrides,
   onCopy,
   onImportOverrides,
+  onImportError,
   onResetAll,
   isSaving,
 }: AdminToolsModalProps) {
@@ -53,7 +57,7 @@ export function AdminToolsModal({
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
   function handleExportJson() {
@@ -66,17 +70,21 @@ export function AdminToolsModal({
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
   async function handleFileSelected(file: File | undefined) {
     if (!file) return;
     try {
+      if (file.size > MAX_BACKUP_FILE_BYTES) {
+        onImportError("Backup file is too large (max 512 KB).");
+        return;
+      }
       const text = await file.text();
       const parsed = JSON.parse(text) as unknown;
       await onImportOverrides(parsed);
     } catch {
-      // Errors handled via toast in parent
+      onImportError("Could not read backup file. Make sure it is valid JSON.");
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = "";
     }

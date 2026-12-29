@@ -22,7 +22,12 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CardPreview } from "@/components/CardPreview";
-import { buildInviteMessage, formatShortTimestamp, maskAccessCode } from "@/components/admin/admin-utils";
+import {
+  buildInviteMessage,
+  formatShortTimestamp,
+  maskAccessCode,
+  safeExternalUrl,
+} from "@/components/admin/admin-utils";
 import { MAX_DISPLAY_NAME_LENGTH, normalizeDisplayName } from "@/lib/names";
 import type { AdminParticipantRecord } from "@/lib/types";
 
@@ -79,9 +84,8 @@ export function AdminDetailDrawer({
   const nameChanged = normalizedDraft !== participant.name && normalizedDraft.length > 0;
   const notesChanged = notesDraft.trim() !== participant.notes;
   const portalUrl = typeof window !== "undefined" ? window.location.origin : "";
-  const hasDevProfileUrl =
-    participant.developerProfileUrl &&
-    participant.developerProfileUrl.toLowerCase() !== "not applicable";
+  const safeSkillsUrl = safeExternalUrl(participant.skillsProfileUrl);
+  const safeDevProfileUrl = safeExternalUrl(participant.developerProfileUrl);
 
   return (
     <div
@@ -384,15 +388,19 @@ export function AdminDetailDrawer({
                   <p className="font-semibold text-ink">Google Skills Profile</p>
                   <p className="text-[11.5px] text-muted">Status: {participant.skillsProfileStatus}</p>
                 </div>
-                <a
-                  href={participant.skillsProfileUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1 text-[11.5px] font-semibold text-[#1a73e8] hover:bg-[#f5f9ff]"
-                >
-                  Open Profile
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
+                {safeSkillsUrl ? (
+                  <a
+                    href={safeSkillsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1 text-[11.5px] font-semibold text-[#1a73e8] hover:bg-[#f5f9ff]"
+                  >
+                    Open Profile
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                ) : (
+                  <span className="text-[11.5px] text-slate-400">Not available</span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#f8f9fa] px-3 py-2.5">
@@ -408,11 +416,11 @@ export function AdminDetailDrawer({
                     Status: {participant.developerProfileStatus}
                   </p>
                 </div>
-                {hasDevProfileUrl ? (
+                {safeDevProfileUrl ? (
                   <a
-                    href={participant.developerProfileUrl}
+                    href={safeDevProfileUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1 text-[11.5px] font-semibold text-[#1a73e8] hover:bg-[#f5f9ff]"
                   >
                     Open Profile

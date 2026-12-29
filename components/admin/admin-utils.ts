@@ -11,25 +11,62 @@ export function maskAccessCode(code: string): string {
   return `${prefix}::••••••${tail}`;
 }
 
+export function safeExternalUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.toLowerCase() === "not applicable") return null;
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:") return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function safePortalOrigin(raw: string): string {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.origin;
+    }
+  } catch {
+    // Fall through to empty string.
+  }
+  return "";
+}
+
 export function buildInviteMessage(participant: AdminParticipantRecord, portalUrl: string): string {
   const tier = participant.milestone === 1 ? "Gold (Milestone 1)" : "Diamond (Milestone 2)";
+  const safeOrigin = safePortalOrigin(portalUrl);
   return [
     `Hi ${participant.name},`,
     "",
     `Congratulations on completing ${tier} in GDG on Campus Galgotias University · Learn with Communities (${participant.skillBadges} skill badges)!`,
     "",
-    `Claim your personalized milestone card here: ${portalUrl}`,
+    ...(safeOrigin ? [`Claim your personalized milestone card here: ${safeOrigin}`] : []),
     `Email: ${participant.email}`,
     `Access Code: ${participant.accessCode}`,
   ].join("\n");
 }
 
+const CSV_FORMULA_PREFIX_PATTERN = /^(?:[\t\r]|[=+\-@]|\s+[=+\-@])/;
+
+function neutralizeCsvFormula(str: string): string {
+  return CSV_FORMULA_PREFIX_PATTERN.test(str) ? `'${str}` : str;
+}
+
 function escapeCsvField(value: string | number | boolean): string {
-  const str = String(value ?? "");
-  if (/[",\r\n]/.test(str)) {
-    return `"${str.replaceAll('"', '""')}"`;
+  const raw =
+    typeof value === "number" || typeof value === "boolean"
+      ? String(value)
+      : neutralizeCsvFormula(String(value ?? ""));
+
+  if (/[",\r\n]/.test(raw)) {
+    return `"${raw.replaceAll('"', '""')}"`;
   }
-  return str;
+  return raw;
 }
 
 export function buildAdminExportCsv(records: AdminParticipantRecord[]): string {

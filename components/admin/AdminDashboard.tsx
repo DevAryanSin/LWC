@@ -35,6 +35,7 @@ import {
   buildInviteMessage,
   formatShortTimestamp,
   maskAccessCode,
+  safeExternalUrl,
 } from "@/components/admin/admin-utils";
 import { MAX_DISPLAY_NAME_LENGTH, normalizeDisplayName } from "@/lib/names";
 import type { AdminParticipantRecord, AdminStats, ParticipantOverride } from "@/lib/types";
@@ -394,7 +395,7 @@ export function AdminDashboard({
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
     showToast("success", `Exported ${filteredParticipants.length} participants to CSV.`);
   }
 
@@ -1007,9 +1008,8 @@ export function AdminDashboard({
                         const isGold = p.milestone === 1;
                         const isCodeVisible = showAllCodes || revealedEmails.has(p.email);
                         const isEditingInline = inlineEditEmail === p.email;
-                        const hasDevUrl =
-                          p.developerProfileUrl &&
-                          p.developerProfileUrl.toLowerCase() !== "not applicable";
+                        const safeSkillsUrl = safeExternalUrl(p.skillsProfileUrl);
+                        const safeDevUrl = safeExternalUrl(p.developerProfileUrl);
                         const hasGear =
                           p.gearDigitalBadges &&
                           p.gearDigitalBadges !== "Not applicable" &&
@@ -1263,20 +1263,24 @@ export function AdminDashboard({
                               onClick={(event) => event.stopPropagation()}
                             >
                               <div className="flex flex-col gap-1 text-[11.5px]">
-                                <a
-                                  href={p.skillsProfileUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 font-medium text-[#1a73e8] hover:underline"
-                                >
-                                  Skills Profile
-                                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                                </a>
-                                {hasDevUrl ? (
+                                {safeSkillsUrl ? (
                                   <a
-                                    href={p.developerProfileUrl}
+                                    href={safeSkillsUrl}
                                     target="_blank"
-                                    rel="noreferrer"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 font-medium text-[#1a73e8] hover:underline"
+                                  >
+                                    Skills Profile
+                                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                  </a>
+                                ) : (
+                                  <span className="text-[11px] text-slate-400">Skills: N/A</span>
+                                )}
+                                {safeDevUrl ? (
+                                  <a
+                                    href={safeDevUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
                                     className={`inline-flex items-center gap-1 font-medium hover:underline ${
                                       p.developerProfileStatus.includes("404")
                                         ? "text-[#c5221f]"
@@ -1366,6 +1370,7 @@ export function AdminDashboard({
         overrides={overrides}
         onCopy={(text, label) => void handleCopy(text, label)}
         onImportOverrides={handleImportOverrides}
+        onImportError={(message) => showToast("error", message)}
         onResetAll={handleResetAll}
         isSaving={isSaving}
       />

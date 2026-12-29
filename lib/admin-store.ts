@@ -1,9 +1,10 @@
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { constantTimeEqualString } from "@/lib/admin-auth";
 import { findFullReportParticipant, fullReportParticipants } from "@/data/full-report";
-import { normalizeDisplayName } from "@/lib/names";
+import { normalizeDisplayName, sanitizeNotes } from "@/lib/names";
 import type {
   AdminParticipantRecord,
   AdminStats,
@@ -12,41 +13,202 @@ import type {
   ParticipantOverride,
 } from "@/lib/types";
 
+if (typeof window !== "undefined") {
+  throw new Error("lib/admin-store must only be imported on the server.");
+}
+
 export type StorageMode = "workspace" | "tmp" | "memory";
 
 type OverridesMap = Record<string, ParticipantOverride>;
 
 const WORKSPACE_STORE_PATH = path.join(process.cwd(), "data", "admin-overrides.json");
-const TMP_STORE_PATH = path.join(os.tmpdir(), "gdg-lwc-admin-overrides.json");
+const TMP_STORE_DIR = path.join(os.tmpdir(), "gdg-lwc-admin-store");
+const TMP_STORE_PATH = path.join(TMP_STORE_DIR, "admin-overrides.json");
+
+const MAX_EMAIL_LENGTH = 254;
+const MAX_ACCESS_CODE_LENGTH = 256;
+const MAX_IMPORT_ENTRIES = 500;
+const MAX_COUNTER_VALUE = 1_000_000;
+const DUMMY_ACCESS_CODE = "00000000-0000-0000-0000-000000000000";
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const ISO_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/;
 
 let memoryStore: OverridesMap | null = null;
 let activeStorageMode: StorageMode = "workspace";
+
+function createEmptyStore(): OverridesMap {
+  return Object.create(null) as OverridesMap;
+}
+
+function cloneStore(source: OverridesMap): OverridesMap {
+  const copy = createEmptyStore();
+  for (const key of Object.keys(source)) {
+    if (FORBIDDEN_KEYS.has(key)) continue;
+    copy[key] = source[key];
+  }
+  return copy;
+}
+
+function isSafePathNoSymlink(targetPath: string, expectDirectory: boolean): boolean {
+  try {
+    const stat = fs.lstatSync(targetPath);
+    if (stat.isSymbolicLink()) return false;
+    if (expectDirectory ? !stat.isDirectory() : !stat.isFile()) return false;
+    if (typeof process.getuid === "function" && stat.uid !== process.getuid()) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function ensureSafeTmpDir(): boolean {
+  try {
+    if (fs.existsSync(TMP_STORE_DIR)) {
+      return isSafePathNoSymlink(TMP_STORE_DIR, true);
+    }
+    fs.mkdirSync(TMP_STORE_DIR, { recursive: true, mode: 0o700 });
+    return isSafePathNoSymlink(TMP_STORE_DIR, true);
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeIsoTimestamp(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length > 40) return undefined;
+  if (!ISO_TIMESTAMP_PATTERN.test(value)) return undefined;
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) return undefined;
+  const year = new Date(parsed).getUTCFullYear();
+  if (year < 2020 || year > 2100) return undefined;
+  return value;
+}
+
+function sanitizeCounter(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  const floored = Math.floor(value);
+  if (floored <= 0) return undefined;
+  return Math.min(floored, MAX_COUNTER_VALUE);
+}
+
+function sanitizeOverrideEntry(
+  base: FullReportParticipant,
+  rawOverride: unknown,
+): ParticipantOverride | undefined {
+  if (!rawOverride || typeof rawOverride !== "object" || Array.isArray(rawOverride)) {
+    return undefined;
+  }
+  const o = rawOverride as Record<string, unknown>;
+  const sanitized: ParticipantOverride = {};
+
+  if (Object.hasOwn(o, "name") && typeof o.name === "string") {
+    const normalized = normalizeDisplayName(o.name);
+    if (normalized && normalized !== base.originalName) {
+      sanitized.name = normalized;
+    }
+  }
+  if (
+    Object.hasOwn(o, "accessCodeRedeemed") &&
+    typeof o.accessCodeRedeemed === "boolean" &&
+    o.accessCodeRedeemed !== base.accessCodeRedeemed
+  ) {
+    sanitized.accessCodeRedeemed = o.accessCodeRedeemed;
+  }
+  if (Object.hasOwn(o, "cardRedeemed") && o.cardRedeemed === true) {
+    sanitized.cardRedeemed = true;
+    const redeemedAt = sanitizeIsoTimestamp(o.cardRedeemedAt);
+    if (redeemedAt) sanitized.cardRedeemedAt = redeemedAt;
+  }
+
+  const signedInCount = sanitizeCounter(o.signedInCount);
+  if (signedInCount !== undefined) sanitized.signedInCount = signedInCount;
+
+  const lastSignedInAt = sanitizeIsoTimestamp(o.lastSignedInAt);
+  if (lastSignedInAt) sanitized.lastSignedInAt = lastSignedInAt;
+
+  const downloadCount = sanitizeCounter(o.downloadCount);
+  if (downloadCount !== undefined) sanitized.downloadCount = downloadCount;
+
+  const lastDownloadedAt = sanitizeIsoTimestamp(o.lastDownloadedAt);
+  if (lastDownloadedAt) sanitized.lastDownloadedAt = lastDownloadedAt;
+
+  if (Object.hasOwn(o, "lastCustomCardName") && typeof o.lastCustomCardName === "string") {
+    const cleaned = normalizeDisplayName(o.lastCustomCardName);
+    if (cleaned) sanitized.lastCustomCardName = cleaned;
+  }
+
+  if (Object.hasOwn(o, "notes") && typeof o.notes === "string") {
+    const cleanedNotes = sanitizeNotes(o.notes);
+    if (cleanedNotes) sanitized.notes = cleanedNotes;
+  }
+
+  const updatedAt = sanitizeIsoTimestamp(o.updatedAt);
+  if (updatedAt) sanitized.updatedAt = updatedAt;
+
+  return isOverrideEmpty(sanitized) ? undefined : sanitized;
+}
+
+function sanitizeOverridesMap(raw: unknown, enforceLimit: boolean): { map: OverridesMap; count: number } {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error("Invalid overrides payload.");
+  }
+
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (enforceLimit && entries.length > MAX_IMPORT_ENTRIES) {
+    throw new Error(`Overrides backup contains too many entries (max ${MAX_IMPORT_ENTRIES}).`);
+  }
+
+  const nextStore = createEmptyStore();
+  let count = 0;
+
+  for (const [rawEmail, rawOverride] of entries) {
+    if (FORBIDDEN_KEYS.has(rawEmail) || rawEmail.length > MAX_EMAIL_LENGTH) continue;
+    const base = findFullReportParticipant(rawEmail);
+    if (!base) continue;
+
+    const sanitized = sanitizeOverrideEntry(base, rawOverride);
+    if (sanitized) {
+      nextStore[base.email] = sanitized;
+      count += 1;
+    }
+  }
+
+  return { map: nextStore, count };
+}
 
 function loadStore(): { data: OverridesMap; mode: StorageMode } {
   if (memoryStore) {
     return { data: memoryStore, mode: activeStorageMode };
   }
 
-  for (const [candidatePath, mode] of [
-    [WORKSPACE_STORE_PATH, "workspace"],
-    [TMP_STORE_PATH, "tmp"],
-  ] as const) {
+  const candidates: Array<readonly [string, StorageMode, boolean]> = [
+    [WORKSPACE_STORE_PATH, "workspace", false],
+    [TMP_STORE_PATH, "tmp", true],
+  ];
+
+  for (const [candidatePath, mode, checkParent] of candidates) {
     try {
-      if (fs.existsSync(candidatePath)) {
-        const raw = fs.readFileSync(candidatePath, "utf8");
-        const parsed = JSON.parse(raw) as unknown;
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          memoryStore = parsed as OverridesMap;
-          activeStorageMode = mode;
-          return { data: memoryStore, mode: activeStorageMode };
-        }
+      if (checkParent && !isSafePathNoSymlink(path.dirname(candidatePath), true)) {
+        continue;
+      }
+      if (!fs.existsSync(candidatePath) || !isSafePathNoSymlink(candidatePath, false)) {
+        continue;
+      }
+      const raw = fs.readFileSync(candidatePath, "utf8");
+      const parsed = JSON.parse(raw) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const { map } = sanitizeOverridesMap(parsed, false);
+        memoryStore = map;
+        activeStorageMode = mode;
+        return { data: memoryStore, mode: activeStorageMode };
       }
     } catch {
-      // Ignore unreadable candidate and try next fallback.
+      // Ignore unreadable or malformed candidate and try next fallback.
     }
   }
 
-  memoryStore = {};
+  memoryStore = createEmptyStore();
   activeStorageMode = detectWritableMode();
   return { data: memoryStore, mode: activeStorageMode };
 }
@@ -56,12 +218,41 @@ function detectWritableMode(): StorageMode {
     fs.accessSync(path.dirname(WORKSPACE_STORE_PATH), fs.constants.W_OK);
     return "workspace";
   } catch {
-    try {
-      fs.accessSync(path.dirname(TMP_STORE_PATH), fs.constants.W_OK);
-      return "tmp";
-    } catch {
-      return "memory";
+    if (ensureSafeTmpDir()) {
+      try {
+        fs.accessSync(TMP_STORE_DIR, fs.constants.W_OK);
+        return "tmp";
+      } catch {
+        return "memory";
+      }
     }
+    return "memory";
+  }
+}
+
+function writeFileAtomically(targetPath: string, content: string): void {
+  const dir = path.dirname(targetPath);
+  if (fs.existsSync(targetPath) && !isSafePathNoSymlink(targetPath, false)) {
+    throw new Error("Refusing to overwrite symlink or non-regular store file.");
+  }
+
+  const tempPath = path.join(
+    dir,
+    `.${path.basename(targetPath)}.${process.pid}.${randomBytes(8).toString("hex")}.tmp`,
+  );
+
+  try {
+    fs.writeFileSync(tempPath, content, { encoding: "utf8", mode: 0o600, flag: "wx" });
+    fs.renameSync(tempPath, targetPath);
+  } catch (error) {
+    try {
+      if (fs.existsSync(tempPath)) {
+        fs.unlinkSync(tempPath);
+      }
+    } catch {
+      // Best-effort cleanup of temp file.
+    }
+    throw error;
   }
 }
 
@@ -71,12 +262,15 @@ function persistStore(data: OverridesMap): StorageMode {
 
   try {
     fs.mkdirSync(path.dirname(WORKSPACE_STORE_PATH), { recursive: true });
-    fs.writeFileSync(WORKSPACE_STORE_PATH, serialized, "utf8");
+    writeFileAtomically(WORKSPACE_STORE_PATH, serialized);
     activeStorageMode = "workspace";
     return activeStorageMode;
   } catch {
     try {
-      fs.writeFileSync(TMP_STORE_PATH, serialized, "utf8");
+      if (!ensureSafeTmpDir()) {
+        throw new Error("Unsafe temporary store directory.");
+      }
+      writeFileAtomically(TMP_STORE_PATH, serialized);
       activeStorageMode = "tmp";
       return activeStorageMode;
     } catch {
@@ -252,9 +446,9 @@ function applyPatchToEntry(
   }
 
   if (patch.notes !== undefined) {
-    const trimmedNotes = patch.notes.trim().slice(0, 500);
-    if (trimmedNotes) {
-      next.notes = trimmedNotes;
+    const cleanedNotes = sanitizeNotes(patch.notes);
+    if (cleanedNotes) {
+      next.notes = cleanedNotes;
     } else {
       delete next.notes;
     }
@@ -276,7 +470,7 @@ export function updateParticipantOverride(
   if (!base) return null;
 
   const { data } = loadStore();
-  const nextStore: OverridesMap = { ...data };
+  const nextStore = cloneStore(data);
   const nowIso = new Date().toISOString();
 
   const updatedEntry = applyPatchToEntry(base, nextStore[base.email], patch, nowIso);
@@ -298,7 +492,7 @@ export function bulkUpdateParticipants(
   patch: AdminParticipantPatch,
 ): { updatedCount: number; storageMode: StorageMode } {
   const { data } = loadStore();
-  const nextStore: OverridesMap = { ...data };
+  const nextStore = cloneStore(data);
   const nowIso = new Date().toISOString();
   let updatedCount = 0;
 
@@ -319,66 +513,14 @@ export function bulkUpdateParticipants(
 }
 
 export function resetAllOverrides(): StorageMode {
-  return persistStore({});
+  return persistStore(createEmptyStore());
 }
 
 export function importOverrides(incoming: unknown): { importedCount: number; storageMode: StorageMode } {
-  if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) {
-    throw new Error("Invalid overrides payload.");
-  }
-
-  const nextStore: OverridesMap = {};
-  let importedCount = 0;
-
-  for (const [rawEmail, rawOverride] of Object.entries(incoming as Record<string, unknown>)) {
-    const base = findFullReportParticipant(rawEmail);
-    if (!base || !rawOverride || typeof rawOverride !== "object" || Array.isArray(rawOverride)) {
-      continue;
-    }
-    const o = rawOverride as Record<string, unknown>;
-    const sanitized: ParticipantOverride = {};
-    if (typeof o.name === "string") {
-      const normalized = normalizeDisplayName(o.name);
-      if (normalized && normalized !== base.originalName) {
-        sanitized.name = normalized;
-      }
-    }
-    if (typeof o.accessCodeRedeemed === "boolean" && o.accessCodeRedeemed !== base.accessCodeRedeemed) {
-      sanitized.accessCodeRedeemed = o.accessCodeRedeemed;
-    }
-    if (o.cardRedeemed === true) {
-      sanitized.cardRedeemed = true;
-      if (typeof o.cardRedeemedAt === "string") sanitized.cardRedeemedAt = o.cardRedeemedAt;
-    }
-    if (typeof o.signedInCount === "number" && o.signedInCount > 0) {
-      sanitized.signedInCount = Math.floor(o.signedInCount);
-    }
-    if (typeof o.lastSignedInAt === "string") sanitized.lastSignedInAt = o.lastSignedInAt;
-    if (typeof o.downloadCount === "number" && o.downloadCount > 0) {
-      sanitized.downloadCount = Math.floor(o.downloadCount);
-    }
-    if (typeof o.lastDownloadedAt === "string") sanitized.lastDownloadedAt = o.lastDownloadedAt;
-    if (typeof o.lastCustomCardName === "string") {
-      sanitized.lastCustomCardName = normalizeDisplayName(o.lastCustomCardName);
-    }
-    if (typeof o.notes === "string" && o.notes.trim()) {
-      sanitized.notes = o.notes.trim().slice(0, 500);
-    }
-    if (typeof o.updatedAt === "string") sanitized.updatedAt = o.updatedAt;
-
-    if (!isOverrideEmpty(sanitized)) {
-      nextStore[base.email] = sanitized;
-      importedCount += 1;
-    }
-  }
-
+  const { map: nextStore, count: importedCount } = sanitizeOverridesMap(incoming, true);
   const storageMode = persistStore(nextStore);
   return { importedCount, storageMode };
 }
-
-const MAX_EMAIL_LENGTH = 254;
-const MAX_ACCESS_CODE_LENGTH = 256;
-const DUMMY_ACCESS_CODE = "00000000-0000-0000-0000-000000000000";
 
 export function verifyParticipantCredentials(email: string, accessCode: string): Participant | null {
   if (typeof email !== "string" || typeof accessCode !== "string") {
@@ -407,14 +549,12 @@ export function verifyParticipantCredentials(email: string, accessCode: string):
   const existing = data[base.email];
   const nowIso = new Date().toISOString();
 
-  const nextStore: OverridesMap = {
-    ...data,
-    [base.email]: {
-      ...(existing ?? {}),
-      signedInCount: (existing?.signedInCount ?? 0) + 1,
-      lastSignedInAt: nowIso,
-      updatedAt: nowIso,
-    },
+  const nextStore = cloneStore(data);
+  nextStore[base.email] = {
+    ...(existing ?? {}),
+    signedInCount: Math.min((existing?.signedInCount ?? 0) + 1, MAX_COUNTER_VALUE),
+    lastSignedInAt: nowIso,
+    updatedAt: nowIso,
   };
   persistStore(nextStore);
 
@@ -444,17 +584,15 @@ export function recordParticipantCardDownload(
   const nowIso = new Date().toISOString();
   const cleanedName = displayName ? normalizeDisplayName(displayName) : undefined;
 
-  const nextStore: OverridesMap = {
-    ...data,
-    [base.email]: {
-      ...(existing ?? {}),
-      cardRedeemed: true,
-      cardRedeemedAt: existing?.cardRedeemedAt ?? nowIso,
-      downloadCount: (existing?.downloadCount ?? 0) + 1,
-      lastDownloadedAt: nowIso,
-      ...(cleanedName ? { lastCustomCardName: cleanedName } : {}),
-      updatedAt: nowIso,
-    },
+  const nextStore = cloneStore(data);
+  nextStore[base.email] = {
+    ...(existing ?? {}),
+    cardRedeemed: true,
+    cardRedeemedAt: existing?.cardRedeemedAt ?? nowIso,
+    downloadCount: Math.min((existing?.downloadCount ?? 0) + 1, MAX_COUNTER_VALUE),
+    lastDownloadedAt: nowIso,
+    ...(cleanedName ? { lastCustomCardName: cleanedName } : {}),
+    updatedAt: nowIso,
   };
   persistStore(nextStore);
   return true;

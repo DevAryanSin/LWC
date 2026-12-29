@@ -1,8 +1,27 @@
 export const MAX_DISPLAY_NAME_LENGTH = 40;
+export const MAX_NOTES_LENGTH = 500;
 
-/** Collapse whitespace so the card never receives accidental line breaks. */
+const CONTROL_AND_BIDI_PATTERN = /[\u0000-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+const MULTILINE_CONTROL_AND_BIDI_PATTERN =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+
+/** Strip control and Unicode bidi override characters to prevent spoofing. */
+export function stripUnsafeChars(value: string): string {
+  return value.replace(CONTROL_AND_BIDI_PATTERN, "");
+}
+
+/** Collapse whitespace and strip control/bidi chars so cards stay clean and safe. */
 export function normalizeDisplayName(value: string): string {
-  return value.replace(/\s+/g, " ").trim().slice(0, MAX_DISPLAY_NAME_LENGTH);
+  return stripUnsafeChars(value.replace(/\s+/g, " ")).trim().slice(0, MAX_DISPLAY_NAME_LENGTH);
+}
+
+/** Sanitize multi-line organizer notes while removing control/bidi characters. */
+export function sanitizeNotes(value: string, maxLength = MAX_NOTES_LENGTH): string {
+  return value
+    .replace(/\r\n?/g, "\n")
+    .replace(MULTILINE_CONTROL_AND_BIDI_PATTERN, "")
+    .trim()
+    .slice(0, maxLength);
 }
 
 export function getInitials(name: string): string {
