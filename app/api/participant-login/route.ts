@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   const emailFailKey = `participant-login:fail:email:${normalizedEmail}`;
 
   if (normalizedEmail) {
-    const emailStatus = getRateLimitStatus(emailFailKey, MAX_FAILED_PER_EMAIL, LOGIN_WINDOW_MS);
+    const emailStatus = getRateLimitStatus(emailFailKey, MAX_FAILED_PER_EMAIL);
     if (!emailStatus.allowed) {
       return rateLimitedResponse(emailStatus.retryAfterSeconds);
     }

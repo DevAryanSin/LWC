@@ -61,16 +61,12 @@ export async function POST(request: Request) {
   const clientIp = getClientIp(request);
   const ipKey = `admin-auth:fail:ip:${clientIp}`;
 
-  const ipStatus = getRateLimitStatus(ipKey, MAX_FAILED_PER_IP, AUTH_WINDOW_MS);
+  const ipStatus = getRateLimitStatus(ipKey, MAX_FAILED_PER_IP);
   if (!ipStatus.allowed) {
     return rateLimitedResponse(ipStatus.retryAfterSeconds);
   }
 
-  const globalStatus = getRateLimitStatus(
-    GLOBAL_FAILURE_KEY,
-    MAX_FAILED_GLOBAL,
-    AUTH_WINDOW_MS,
-  );
+  const globalStatus = getRateLimitStatus(GLOBAL_FAILURE_KEY, MAX_FAILED_GLOBAL);
   if (!globalStatus.allowed) {
     return rateLimitedResponse(globalStatus.retryAfterSeconds);
   }

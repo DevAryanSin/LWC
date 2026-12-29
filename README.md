@@ -87,12 +87,16 @@ components/
   CardVisual.tsx        The exact node captured for export
   Toast.tsx
 data/
-  participants.ts       103 hardcoded records generated from the CSV
+  full-report.ts        Server-only participant dataset generated from the CSV
 lib/
+  admin-auth.ts         Admin & participant auth, password verification, cookies
+  admin-store.ts        Atomic JSON override store & server-side verification
+  rate-limit.ts         Bounded in-memory rate limiting helpers
+  request-security.ts   Origin/CSRF checks, JSON content-type & body-size caps
   types.ts
   milestones.ts
   names.ts
-  image.ts              Client-side validation + compression
+  image.ts              Client-side raster validation + compression
   export-card.ts        PNG rendering / filename helpers
 public/
   templates/
@@ -100,7 +104,7 @@ public/
     diamond-template.png
   logo.svg
 scripts/
-  generate-data.mjs     Rebuild data/participants.ts from the CSV
+  generate-data.mjs     Rebuild server-only data/full-report.ts from the CSV
   generate-templates.mjs
 ```
 

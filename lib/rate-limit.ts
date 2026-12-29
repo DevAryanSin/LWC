@@ -46,7 +46,6 @@ function cleanupExpired(now: number): void {
 export function getRateLimitStatus(
   key: string,
   limit: number,
-  windowMs: number,
 ): RateLimitResult {
   const now = Date.now();
   cleanupExpired(now);
