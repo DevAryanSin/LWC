@@ -62,6 +62,9 @@ async function capturePngBlob(node: HTMLElement, pixelRatio: number): Promise<Bl
       cacheBust: false,
       backgroundColor: undefined,
     });
+    if (!dataUrl.startsWith("data:image/png;base64,")) {
+      return null;
+    }
     const response = await fetch(dataUrl);
     const blob = await response.blob();
     return blob.size > 0 ? blob : null;
